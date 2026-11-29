@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -84,6 +84,7 @@ function NavIcon({ name }: { name: NavItem['icon'] }) {
  */
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [sectionVisit, setSectionVisit] = useState(0);
   const router = useRouter();
   const queryClient = useQueryClient();
   const { firebaseUser, userProfile, access, signOut } = useAdminAuth();
@@ -107,6 +108,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const visibleItems = NAV_ITEMS.filter(
     (item) => !item.capability || hasCapability(access, item.capability),
   );
+
+  const parentSection = visibleItems.find(item => pathname?.startsWith(item.href + '/'));
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
@@ -134,7 +137,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pt-4">
+      <main key={sectionVisit} className="mx-auto w-full max-w-[1120px] flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pt-4">
+        {parentSection ? <Link href={parentSection.href} className="mb-3 inline-flex min-h-12 items-center gap-2 text-base font-medium text-brand"><span aria-hidden="true">←</span> Back to {parentSection.label.toLowerCase()}</Link> : null}
         {children}
       </main>
 
@@ -148,6 +152,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
+              onClick={event => {
+                if (pathname === item.href) {
+                  event.preventDefault();
+                  setSectionVisit(visit => visit + 1);
+                }
+              }}
               aria-current={active ? 'page' : undefined}
               aria-label={item.label}
               className={`flex min-h-[74px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 text-[13px] font-semibold ${

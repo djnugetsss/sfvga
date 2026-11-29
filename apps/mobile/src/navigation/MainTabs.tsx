@@ -2,7 +2,7 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
 import type { NavigatorScreenParams } from '@react-navigation/native';
-import { StackActions } from '@react-navigation/native';
+import { CommonActions, StackActions } from '@react-navigation/native';
 import { Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -21,6 +21,7 @@ import MessagesScreen from '@/screens/messages/MessagesScreen';
 import { ProfileStack, type ProfileStackParamList } from './ProfileStack';
 import { useTheme } from '@/providers/ThemeProvider';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { NavigationBackButton } from '@/components/ui/NavigationBackButton';
 import { MotionPressable } from '@/components/ui/MotionPressable';
 
 export type MainTabParamList = {
@@ -49,7 +50,10 @@ function MoreTab() {
   return (
     <CommunityStack.Navigator screenOptions={{ headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.textPrimary, headerShadowVisible: false }}>
       <CommunityStack.Screen name="CommunityHub" component={CommunityHub} options={{ title: 'More', headerShown: false }} />
-      <CommunityStack.Screen name="CommunityDetail" component={CommunityDetailScreen} options={{ title: 'Community' }} />
+      <CommunityStack.Screen name="CommunityDetail" component={CommunityDetailScreen} options={({ navigation }) => ({ title: 'Community', headerLeft: () => <NavigationBackButton label="Back to More" onPress={() => {
+        if (navigation.getState().index > 0) navigation.goBack();
+        else navigation.replace('CommunityHub');
+      }} /> })} />
     </CommunityStack.Navigator>
   );
 }
@@ -114,6 +118,18 @@ export function MainTabs() {
 
   return (
     <Tab.Navigator
+      screenListeners={({ navigation, route }) => ({
+        tabPress: event => {
+          const state = navigation.getState();
+          if (state.routes[state.index]?.key !== route.key) return;
+          const root = { Events: 'EventList', Profile: 'ProfileMain', More: 'CommunityHub' }[route.name as 'Events' | 'Profile' | 'More'];
+          const child = state.routes.find((item: { key: string; state?: { key?: string } }) => item.key === route.key)?.state;
+          if (root && child?.key) {
+            event.preventDefault();
+            navigation.dispatch({ ...CommonActions.reset({ index: 0, routes: [{ name: root }] }), target: child.key });
+          }
+        },
+      })}
       screenOptions={({ route }) => ({
         tabBarActiveTintColor: colors.accentStrong,
         tabBarInactiveTintColor: colors.textSecondary,

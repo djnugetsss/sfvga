@@ -24,6 +24,10 @@ export default function MessagesScreen() {
   const { data: registrations = [], isLoading: loadingRegistrations } = useMyRegistrations();
   const { data: upcoming = [], isLoading: loadingUpcoming } = useEventList('upcoming');
   const [selected, setSelected] = useState<string | null>(route.params?.eventId ?? null);
+  useEffect(() => navigation.addListener('tabPress', () => {
+    setSelected(null);
+    navigation.setParams({ eventId: undefined });
+  }), [navigation]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
@@ -93,7 +97,7 @@ export default function MessagesScreen() {
         {active ? (
           <View style={{ gap: spacing.md }}>
             <View style={{ alignSelf: 'flex-start' }}>
-              <Button title="Back to messages" variant="text" onPress={() => setSelected(null)} />
+              <Button title="Back to messages" variant="text" onPress={() => { setSelected(null); navigation.setParams({ eventId: undefined }); }} />
             </View>
             <RegistrationConversation
               key={`${active.eventId}:${active.id}`}

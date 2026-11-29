@@ -1,12 +1,15 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import MessagesScreen from '@/screens/messages/MessagesScreen';
 import { ThemeProvider } from '@/providers/ThemeProvider';
 
+const mockTabPress = { current: (() => {}) as () => void };
+const mockSetParams = jest.fn();
+const mockNavigation = { navigate: jest.fn(), setParams: mockSetParams, addListener: (_event: string, callback: () => void) => { mockTabPress.current = callback; return () => {}; } };
 const mockRouteParams: { current: { eventId: string } | undefined } = { current: undefined };
 jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: mockRouteParams.current }),
-  useNavigation: () => ({ navigate: jest.fn() }),
+  useNavigation: () => mockNavigation,
 }));
 jest.mock('@/hooks/useMyRegistrations', () => ({
   useMyRegistrations: () => ({
@@ -80,4 +83,14 @@ it('opens a past payment conversation only through a direct registration link', 
   fireEvent.press(screen.getByRole('button', { name: 'Back to messages' }));
   expect(screen.queryByText('Past Event')).toBeNull();
   mockRouteParams.current = undefined;
+});
+
+it('returns to the inbox when the Messages bottom tab is pressed again', () => {
+  mockRouteParams.current = { eventId: 'e1' };
+  const screen = render(<ThemeProvider><MessagesScreen /></ThemeProvider>);
+  expect(screen.getByText('Chat e1')).toBeTruthy();
+  act(() => mockTabPress.current());
+  expect(screen.queryByText('Chat e1')).toBeNull();
+  expect(mockSetParams).toHaveBeenCalledWith({ eventId: undefined });
+  expect(screen.getByText('Conversations for current events')).toBeTruthy();
 });

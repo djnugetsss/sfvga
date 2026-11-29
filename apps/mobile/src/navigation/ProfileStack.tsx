@@ -47,11 +47,17 @@ export function ProfileStack() {
           ),
         })}
       />
-      <Stack.Screen name="CommunityHub" component={CommunityHubScreen} options={{ title: 'SFVGA' }} />
+      <Stack.Screen name="CommunityHub" component={CommunityHubScreen} options={({ navigation }) => ({ title: 'SFVGA', headerLeft: () => <NavigationBackButton label="Back to profile" onPress={() => {
+        if (navigation.getState().index > 0) navigation.goBack();
+        else navigation.replace('ProfileMain');
+      }} /> })} />
       <Stack.Screen
         name="CommunityDetail"
         component={CommunityDetailScreen}
-        options={{ title: 'SFVGA' }}
+        options={({ navigation }) => ({ title: 'SFVGA', headerLeft: () => <NavigationBackButton label="Back to profile" onPress={() => {
+        if (navigation.getState().index > 0) navigation.goBack();
+        else navigation.replace('ProfileMain');
+      }} /> })}
       />
     </Stack.Navigator>
   );

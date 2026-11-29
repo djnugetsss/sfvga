@@ -49,7 +49,10 @@ export function EventStack() {
           ),
         })}
       />
-      <Stack.Screen name="SeasonDetail" component={SeasonDetail} options={{ title: 'Community event' }} />
+      <Stack.Screen name="SeasonDetail" component={SeasonDetail} options={({ navigation }) => ({ title: 'Community event', headerLeft: () => <NavigationBackButton label="Back to events" onPress={() => {
+        if (navigation.getState().index > 0) navigation.goBack();
+        else navigation.replace('EventList');
+      }} /> })} />
       <Stack.Screen
         name="Registration"
         component={RegistrationScreen}
