@@ -1,6 +1,5 @@
-import { useEffect, useMemo } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { collection, getDocs, onSnapshot } from 'firebase/firestore';
+import { useEffect, useMemo, useState } from 'react';
+import { collection, onSnapshot } from 'firebase/firestore';
 import type { Ticket } from '@sfvga/shared-types';
 import { getFirestoreDb } from '@/services/firebase';
 
@@ -14,47 +13,39 @@ export interface AdminTicket extends Ticket {
  * page so staff can view current status and historical QR generations.
  */
 export function useEventTickets(eventId: string, registrationIds: string[]) {
-  const queryClient = useQueryClient();
-  const regKey = useMemo(() => registrationIds.slice().sort().join('\n'), [registrationIds]);
-  const ids = useMemo(() => (regKey ? regKey.split('\n') : []), [regKey]);
+  const ids = useMemo(() => [...new Set(registrationIds)].sort(), [registrationIds]);
+  const [result, setResult] = useState<{
+    eventId: string;
+    tickets: Record<string, AdminTicket[]>;
+    failed: Record<string, boolean>;
+  }>();
 
   useEffect(() => {
-    if (!eventId || ids.length === 0) return;
+    let active = true;
     const db = getFirestoreDb();
-    const unsubscribers = ids.map((registrationId) =>
-      onSnapshot(
-        collection(db, 'events', eventId, 'registrations', registrationId, 'tickets'),
-        () =>
-          queryClient.invalidateQueries({ queryKey: ['admin', 'eventTickets', eventId, regKey] }),
-        () => {
-          /* keep last cached data on listener error */
-        },
-      ),
-    );
-    return () => unsubscribers.forEach((unsub) => unsub());
-  }, [eventId, regKey, ids, queryClient]);
+    setResult({ eventId, tickets: {}, failed: {} });
+    const update = (registrationId: string, tickets: AdminTicket[], failed = false) => {
+      if (!active) return;
+      setResult(current => current?.eventId === eventId
+        ? { eventId, tickets: { ...current.tickets, [registrationId]: tickets },
+            failed: { ...current.failed, [registrationId]: failed } }
+        : current);
+    };
+    const subscriptions = ids.map(registrationId => onSnapshot(
+      collection(db, 'events', eventId, 'registrations', registrationId, 'tickets'),
+      snapshot => update(registrationId, snapshot.docs.map(doc => ({
+        ...(doc.data() as Ticket), id: doc.id, registrationId,
+      }))),
+      () => update(registrationId, [], true),
+    ));
+    return () => {
+      active = false;
+      subscriptions.forEach(unsubscribe => unsubscribe());
+    };
+  }, [eventId, ids]);
 
-  return useQuery({
-    queryKey: ['admin', 'eventTickets', eventId, regKey],
-    enabled: !!eventId && ids.length > 0,
-    queryFn: async (): Promise<Record<string, AdminTicket[]>> => {
-      const db = getFirestoreDb();
-      const byRegistration: Record<string, AdminTicket[]> = {};
-
-      await Promise.all(
-        ids.map(async (registrationId) => {
-          const snap = await getDocs(
-            collection(db, 'events', eventId, 'registrations', registrationId, 'tickets'),
-          );
-          byRegistration[registrationId] = snap.docs.map((d) => ({
-            ...(d.data() as Ticket),
-            id: d.id,
-            registrationId,
-          }));
-        }),
-      );
-
-      return byRegistration;
-    },
-  });
+  return {
+    data: result?.eventId === eventId ? result.tickets : undefined,
+    failed: result?.eventId === eventId ? result.failed : undefined,
+  };
 }

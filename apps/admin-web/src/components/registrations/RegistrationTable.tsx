@@ -24,6 +24,7 @@ interface RegistrationTableProps {
   canManage?: boolean;
   registrations: AdminRegistration[];
   eventTitle: string;
+  ticketErrors?: Record<string, boolean>;
   ticketsByRegistration?: Record<string, AdminTicket[]>;
 }
 
@@ -33,6 +34,7 @@ export function RegistrationTable({
   registrations,
   eventTitle,
   ticketsByRegistration,
+  ticketErrors,
 }: RegistrationTableProps) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<'all' | PaymentStatus>('all');
@@ -218,7 +220,7 @@ export function RegistrationTable({
             </Select>
           </div>
         </div>
-        <Button variant="secondary" onClick={exportCsv} disabled={filtered.length === 0}>
+        <Button variant="secondary" onClick={exportCsv} disabled={filtered.length === 0 || filtered.some(reg => !ticketsByRegistration?.[reg.id] || ticketErrors?.[reg.id])}>
           Export CSV
         </Button>
       </div>
@@ -228,12 +230,6 @@ export function RegistrationTable({
         {attendeeCount === 1 ? '' : 's'}
         {showTickets ? ' · Expand a row to manage tickets' : ''}
       </p>
-      {filtered.length ? (
-        <p className="mb-3 text-sm text-muted sm:hidden">
-          Swipe the table sideways to see payment, totals, and dates.
-        </p>
-      ) : null}
-
       {filtered.length === 0 ? (
         <EmptyState
           message={
@@ -244,7 +240,7 @@ export function RegistrationTable({
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-warmGray400/15 bg-white">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="registration-table w-full md:min-w-[720px] text-left text-sm">
             <thead className="border-b border-warmGray400/15 text-warmGray400">
               <tr>
                 {showTickets ? <th className="w-10 px-2 py-3" aria-label="Expand" /> : null}
@@ -267,7 +263,7 @@ export function RegistrationTable({
                   <React.Fragment key={reg.id}>
                     <tr className="align-middle" id={`registration-${reg.id}`}>
                       {showTickets ? (
-                        <td className="px-2 py-3">
+                        <td data-label="Tickets" className="px-2 py-3">
                           <button
                             type="button"
                             className="min-h-12 min-w-12 rounded-lg text-warmGray400 hover:bg-warmGray50 hover:text-deepBlue"
@@ -279,7 +275,7 @@ export function RegistrationTable({
                           </button>
                         </td>
                       ) : null}
-                      <td className="px-4 py-3">
+                      <td data-label="Attendees" className="px-4 py-3">
                         <p className="font-medium text-deepBlue">
                           {reg.attendees.map((a) => a.name).join(', ')}
                         </p>
@@ -290,10 +286,10 @@ export function RegistrationTable({
                           <p className="mt-1 text-sm text-warmGray400">{summary}</p>
                         ) : null}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-muted">
+                      <td data-label="Phone" className="whitespace-nowrap px-4 py-3 text-muted">
                         {reg.accountPhone || '—'}
                       </td>
-                      <td className="min-w-40 px-4 py-3 text-muted">
+                      <td data-label="Payer" className="min-w-40 px-4 py-3 text-muted">
                         <p>{reg.payerName || '—'}</p>
                         {reg.paymentNote ? (
                           <div className="mt-2 max-w-64 border-l-2 border-accent/60 pl-3 text-sm text-ink">
@@ -323,7 +319,7 @@ export function RegistrationTable({
                           </div>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Payment" className="px-4 py-3">
                         <Badge tone={PAYMENT_TONE[reg.paymentStatus]}>
                           {reg.workflowVersion === 1
                             ? reg.signupStatus === 'expired'
@@ -382,8 +378,8 @@ export function RegistrationTable({
                           </Button>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3 text-deepBlue">{formatCurrency(reg.totalAmount)}</td>
-                      <td className="px-4 py-3 text-warmGray400">
+                      <td data-label="Total" className="px-4 py-3 text-deepBlue">{formatCurrency(reg.totalAmount)}</td>
+                      <td data-label="Registered" className="px-4 py-3 text-warmGray400">
                         {reg.workflowVersion === 1 && !reg.submittedAt ? 'Started ' : 'Registered '}
                         {toDate(reg.submittedAt ?? reg.createdAt)
                           ? formatDateTime(toDate(reg.submittedAt ?? reg.createdAt)!)
@@ -396,11 +392,11 @@ export function RegistrationTable({
                           <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-warmGray400">
                             Tickets
                           </p>
-                          <RegistrationTicketList
+                          {ticketErrors?.[reg.id] ? <p role="alert">Tickets could not be loaded. Refresh to retry.</p> : !ticketsByRegistration?.[reg.id] ? <p role="status">Loading tickets…</p> : <RegistrationTicketList
                             eligible={ticketsEligible(reg)}
                             currentGeneration={reg.ticketGeneration ?? 0}
-                            tickets={ticketsByRegistration?.[reg.id] ?? []}
-                          />
+                            tickets={ticketsByRegistration[reg.id]}
+                          />}
                           {reg.workflowVersion === 1 && reg.reviewStatus !== 'approved' ? (
                             <p className="mt-2">
                               Tickets are not usable until payment is approved. Previously issued QR

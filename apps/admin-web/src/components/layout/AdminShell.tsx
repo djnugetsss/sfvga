@@ -113,17 +113,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <header className="sticky top-0 z-20 flex min-h-[72px] items-center justify-between border-b border-border bg-canvas/95 px-4 backdrop-blur md:px-8">
+      <header className="sticky top-0 z-20 flex min-h-[72px] flex-wrap gap-y-2 py-2 items-center justify-between border-b border-border bg-canvas/95 px-4 backdrop-blur md:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <Image src="/logo.png" alt="SFVGA logo" width={48} height={48} className="shrink-0 object-contain" />
-          <div>
+          <div className="min-w-0 [overflow-wrap:anywhere]">
             <p className="font-editorial text-base font-bold text-ink sm:text-lg">
               SFVGA Administration
             </p>
             <p className="text-xs font-medium text-muted">Access: {adminAccessLabel(access)}</p>
           </div>
         </div>
-        <div className="ml-3 flex shrink-0 items-center gap-2 sm:gap-4">
+        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
           <AdminNotifications />
           <span className="hidden text-sm text-muted lg:inline">
             {userProfile?.displayName || firebaseUser?.phoneNumber || 'Admin'}
@@ -164,7 +164,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 active ? 'text-accentStrong' : 'text-muted'
               }`}
             >
-              <span className={active ? 'rounded-full bg-accentSoft px-4 py-1.5' : 'px-4 py-1.5'}>
+              <span className={active ? 'rounded-full bg-accentSoft px-1 py-1.5 sm:px-4' : 'px-1 py-1.5 sm:px-4'}>
                 <NavIcon name={item.icon} />
               </span>
               {item.shortLabel ? (

@@ -104,3 +104,12 @@ h2 {
   line-height: 27px;
   font-weight: 600;
 }
+
+@media (max-width: 767px) {
+  .registration-table, .registration-table tbody, .registration-table tr,
+  .registration-table td { display: block; width: 100%; }
+  .registration-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .registration-table tr { padding: .75rem 0; }
+  .registration-table td { min-width: 0; white-space: normal; overflow-wrap: anywhere; padding: .4rem 1rem; }
+  .registration-table td[data-label]::before { content: attr(data-label); display: block; font-weight: 600; }
+}

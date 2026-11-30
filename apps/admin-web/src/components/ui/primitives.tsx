@@ -25,7 +25,7 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div>
+      <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">
         <p className="mb-2 text-xs font-semibold uppercase leading-[18px] tracking-[1.5px] text-muted">SFVGA Administration</p>
         <div aria-hidden="true" className="mb-3 h-0.5 w-[34px] bg-accent" />
         <h1 className="font-editorial text-[40px] font-semibold leading-[46px] tracking-[-0.5px] text-ink">

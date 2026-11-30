@@ -40,7 +40,7 @@ export function ProfileStack() {
             <NavigationBackButton
               label="Back to profile"
               onPress={() => {
-                if (navigation.canGoBack()) navigation.popToTop();
+                if (navigation.getState().index > 0) navigation.popToTop();
                 else navigation.replace('ProfileMain');
               }}
             />

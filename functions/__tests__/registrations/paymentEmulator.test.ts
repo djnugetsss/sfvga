@@ -119,7 +119,11 @@ integration('manual payment integration with real Auth / Firestore emulators', (
         registrationDeadline: Timestamp.fromMillis(Date.now() + 1800000),
       });
     await getFirestore().doc(`users/${member.uid}`).set({ phone: '+15555550123' });
+    await getFirestore().doc(`users/${other.uid}`).set({ displayName: 'Second member' });
     process.env.QR_SIGNING_KEY = 'emulator-only-secret';
+  });
+  afterEach(async () => {
+    await getAuth().deleteUsers([adminUid, member.uid, other.uid]);
   });
   it('prepares event creation for a current super admin without creating an event', async () => {
     const db = getFirestore();

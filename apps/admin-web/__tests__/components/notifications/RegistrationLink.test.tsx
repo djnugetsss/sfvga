@@ -17,20 +17,12 @@ it('opens ticket details and links to the separate Messages page without embeddi
   const props = { eventId: 'e', eventTitle: 'Event', canManage: true, registrations: [] as any[] };
   const view = render(<RegistrationTable {...props} />);
   expect(screen.queryByText('Private conversation opened')).toBeNull();
-  view.rerender(
-    <RegistrationTable
-      {...props}
-      registrations={[
-        {
-          id: 'r',
-          attendees: [{ name: 'Test' }],
-          totalAmount: 10,
-          paymentStatus: 'unpaid',
-          createdAt: { seconds: 1 },
-        } as any,
-      ]}
-    />,
-  );
+  const registrations = [{ id: 'r', attendees: [{ name: 'Test' }], totalAmount: 10,
+    paymentStatus: 'unpaid', createdAt: { seconds: 1 } } as any];
+  view.rerender(<RegistrationTable {...props} registrations={registrations} />);
+  expect(screen.getByText('Loading tickets…')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Export CSV' })).toHaveProperty('disabled', true);
+  view.rerender(<RegistrationTable {...props} registrations={registrations} ticketsByRegistration={{ r: [] }} />);
   expect(screen.getByText('Ticket details opened')).toBeTruthy();
   expect(screen.queryByText('Private conversation opened')).toBeNull();
   expect(screen.getByRole('link', { name: 'Open private messages' }).getAttribute('href')).toBe(

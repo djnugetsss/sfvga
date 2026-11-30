@@ -24,7 +24,7 @@ export default function EventRegistrationsPage() {
   } = useEvent(eventId);
   const { data: registrations, isLoading, isError, refetch } = useRegistrations(eventId);
   const registrationIds = useMemo(() => (registrations ?? []).map((r) => r.id), [registrations]);
-  const { data: ticketsByRegistration } = useEventTickets(eventId, registrationIds);
+  const { data: ticketsByRegistration, failed: ticketErrors } = useEventTickets(eventId, registrationIds);
   return (
     <RequireEventPermission eventId={eventId} permission="registrations.view">
       <PageHeader
@@ -58,7 +58,12 @@ export default function EventRegistrationsPage() {
             <Skeleton className="h-12 w-32" />
             <Skeleton className="h-12 w-24" />
           </div>
-          <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+          <div className="space-y-4 md:hidden">{[0, 1, 2].map(row => (
+            <div key={row} className="space-y-3 rounded-xl border border-border p-4">
+              {[0, 1, 2, 3, 4, 5].map(field => <Skeleton key={field} className="h-6 w-2/3" />)}
+            </div>
+          ))}</div>
+          <div className="hidden md:block overflow-x-auto rounded-xl border border-border bg-surface">
             <div className="min-w-[720px]">
               <div className="grid grid-cols-[32px_1.5fr_1fr_1fr_1fr_72px_1fr] items-center gap-4 border-b border-border px-4 py-3">
                 {[0, 1, 2, 3, 4, 5, 6].map((item) => <Skeleton key={item} className="h-4 w-full" />)}
@@ -84,6 +89,7 @@ export default function EventRegistrationsPage() {
           registrations={registrations ?? []}
           eventTitle={event?.title ?? 'event'}
           ticketsByRegistration={ticketsByRegistration}
+          ticketErrors={ticketErrors}
         />
       )}
     </RequireEventPermission>
