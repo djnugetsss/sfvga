@@ -17,6 +17,7 @@ import AnnouncementsListScreen from '@/screens/announcements/AnnouncementsListSc
 import NotificationsScreen from '@/screens/notifications/NotificationsScreen';
 import CompleteProfileScreen from '@/screens/auth/CompleteProfileScreen';
 import { useTheme } from '@/providers/ThemeProvider';
+import { InlineRetryBanner } from '@/components/ui/InlineRetryBanner';
 import { NavigationBackButton } from '@/components/ui/NavigationBackButton';
 
 export type RootStackParamList = {
@@ -38,7 +39,7 @@ export type RootStackParamList = {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
-  const { isLoading, isProfileLoading, isAuthenticated, userProfile } = useAuthContext();
+  const { isLoading, isProfileLoading, isAuthenticated, userProfile, profileUnavailable, retryProfile } = useAuthContext();
   const { colors } = useTheme();
   const showStartupSkeleton = useDelayedSkeleton(
     isLoading || (isAuthenticated && isProfileLoading),
@@ -52,6 +53,14 @@ export function RootNavigator() {
       return <View style={{ flex: 1, backgroundColor: colors.background }} />;
     }
     return <StartupHomeSkeleton />;
+  }
+
+  if (isAuthenticated && profileUnavailable) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: 20, backgroundColor: colors.background }}>
+        <InlineRetryBanner message="Your profile couldn’t load. Check your connection and try again." onRetry={retryProfile} />
+      </View>
+    );
   }
 
   const needsProfileSetup = isAuthenticated && !userProfile?.displayName?.trim();

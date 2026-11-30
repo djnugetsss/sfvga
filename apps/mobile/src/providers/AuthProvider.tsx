@@ -19,6 +19,8 @@ interface AuthContextValue {
   userProfile: User | null;
   isLoading: boolean;
   isProfileLoading: boolean;
+  profileUnavailable: boolean;
+  retryProfile: () => void;
   isAuthenticated: boolean;
   signOut: () => Promise<void>;
 }
@@ -30,6 +32,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [userProfile, setUserProfile] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isProfileLoading, setIsProfileLoading] = useState(false);
+  const [profileUnavailable, setProfileUnavailable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retryProfile = useCallback(() => setAttempt(previous => previous + 1), []);
   const ensureAttemptedForUid = useRef<string | null>(null);
   const profileSeenForUid = useRef<string | null>(null);
 
@@ -42,6 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       profileUnsub?.();
       profileUnsub = null;
 
+      setProfileUnavailable(false);
       setFirebaseUser(user);
       // Auth state is now resolved — protected navigation can proceed even while the
       // profile document is still streaming in (it may be created by the onCreate trigger
@@ -60,7 +66,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const ref = doc(getFirestoreDb(), 'users', user.uid);
       profileUnsub = onSnapshot(
         ref,
+        { includeMetadataChanges: true },
         (snap) => {
+          if (!snap.exists() && snap.metadata.fromCache) {
+            setProfileUnavailable(true);
+            setIsProfileLoading(false);
+            return;
+          }
+          setProfileUnavailable(false);
           if (snap.exists()) {
             profileSeenForUid.current = user.uid;
             setUserProfile(snap.data() as User);
@@ -85,6 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         },
         () => {
+          setProfileUnavailable(true);
           setUserProfile(null);
           setIsProfileLoading(false);
         },
@@ -95,7 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       profileUnsub?.();
       authUnsub();
     };
-  }, []);
+  }, [attempt]);
 
   const signOut = useCallback(async () => {
     const uid = firebaseUser?.uid;
@@ -117,10 +131,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       userProfile,
       isLoading,
       isProfileLoading,
+      profileUnavailable,
+      retryProfile,
       isAuthenticated: !!firebaseUser,
       signOut,
     }),
-    [firebaseUser, userProfile, isLoading, isProfileLoading, signOut],
+    [firebaseUser, userProfile, isLoading, isProfileLoading, profileUnavailable, retryProfile, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
