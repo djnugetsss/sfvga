@@ -37,6 +37,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AnimatedScreen } from '@/components/ui/AnimatedScreen';
 import { functionsClient } from '@/services/functionsClient';
+import { pushUnavailableMessage } from '@/utils/pushAvailability';
 import { signOutUser } from '@/services/authService';
 
 type ProfileNav = CompositeNavigationProp<
@@ -144,7 +145,7 @@ export default function ProfileScreen() {
       } else if (result === 'unavailable') {
         setPushError(
           Platform.OS === 'web'
-            ? 'On iPhone, add SFVGA to your Home Screen and open it there before enabling notifications.'
+            ? pushUnavailableMessage()
             : 'Push notifications are unavailable on this device.',
         );
       }
@@ -366,7 +367,7 @@ export default function ProfileScreen() {
                       ? 'Blocked in phone settings'
                       : pushStatus === 'unavailable'
                         ? Platform.OS === 'web'
-                          ? 'Add to Home Screen to enable on iPhone'
+                          ? pushUnavailableMessage()
                           : 'Not supported on this device'
                         : 'Get important SFVGA updates'}
                 </Text>
@@ -374,7 +375,7 @@ export default function ProfileScreen() {
               <Switch
                 value={pushStatus === 'enabled'}
                 onValueChange={(value) => void handlePushToggle(value)}
-                disabled={pushBusy || pushStatus === 'loading' || pushStatus === 'unavailable'}
+                disabled={pushBusy || pushStatus === 'loading'}
                 trackColor={{ true: colors.brand, false: colors.border }}
                 thumbColor={colors.white}
                 {...(Platform.OS === 'web' ? { activeThumbColor: colors.white } : {})}
