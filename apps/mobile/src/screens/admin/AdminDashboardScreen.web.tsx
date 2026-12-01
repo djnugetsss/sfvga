@@ -136,7 +136,7 @@ export default function AdminDashboardScreen() {
             height: '100%',
             display: 'block',
             flex: 1,
-            backgroundColor: '#fff',
+            backgroundColor: colors.background,
           },
         })}
       </View>

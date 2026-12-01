@@ -8,7 +8,7 @@ struct SFVGAPreviewApp: App {
     var body: some Scene {
         WindowGroup {
             Browser()
-                .background(Color(red: 0.98, green: 0.96, blue: 0.94))
+                .background(Color(red: 250 / 255, green: 246 / 255, blue: 239 / 255))
                 .ignoresSafeArea(.keyboard)
                 .task {
                     let center = UNUserNotificationCenter.current()
@@ -41,9 +41,13 @@ struct Browser: UIViewRepresentable {
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
         view.allowsBackForwardNavigationGestures = true
-        view.isOpaque = false
+        view.isOpaque = true
         view.underPageBackgroundColor = UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
-        view.backgroundColor = UIColor(red: 0.98, green: 0.96, blue: 0.94, alpha: 1)
+        view.backgroundColor = UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
+        view.scrollView.backgroundColor = UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
+        view.scrollView.alwaysBounceHorizontal = false
+        view.scrollView.bounces = false
+        view.scrollView.isDirectionalLockEnabled = true
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.load(URLRequest(url: URL(string: "https://sfvga-cabe6-merged-preview.web.app/?preview=ff76043")!, cachePolicy: .reloadIgnoringLocalCacheData))
         return view

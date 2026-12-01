@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { NavigationContainer, type NavigatorScreenParams } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, type NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { AuthStack, type AuthStackParamList } from './AuthStack';
@@ -66,9 +66,14 @@ export function RootNavigator() {
   const needsProfileSetup = isAuthenticated && !userProfile?.displayName?.trim();
 
   return (
-    <NavigationContainer linking={linking}>
+    <NavigationContainer linking={linking} theme={{
+      ...DefaultTheme,
+      colors: { ...DefaultTheme.colors, background: colors.background, card: colors.background,
+        border: colors.border, text: colors.textPrimary, primary: colors.brand },
+    }}>
       <Stack.Navigator
         screenOptions={{
+          contentStyle: { backgroundColor: colors.background },
           headerShown: false,
           animation: 'slide_from_right',
           headerStyle: { backgroundColor: colors.background },
