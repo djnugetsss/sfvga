@@ -70,13 +70,5 @@
     "category": "religious",
     "sourceUrl": "https://sfvga.org/events2026/diwali",
     "isFeatured": false
-  },
-  {
-    "id": "varshik-mahasabha",
-    "title": "Varshik Mahasabha",
-    "startDate": "2026-12-13",
-    "category": "governance",
-    "sourceUrl": "https://sfvga.org/events2026/agm",
-    "isFeatured": false
   }
 ]

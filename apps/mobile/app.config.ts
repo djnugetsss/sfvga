@@ -6,7 +6,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: 'sfvga-combined',
   version: '0.1.0',
   orientation: 'portrait',
-  icon: './assets/images/logo.png',
+  icon: './assets/images/icons/icon.png',
   userInterfaceStyle: 'light',
   scheme: 'sfvga-combined',
   splash: {
@@ -26,7 +26,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: 'org.sfvga.app.merge',
   },
   web: {
-    favicon: './assets/images/logo.png',
+    favicon: './assets/images/icons/icon.png',
     bundler: 'metro',
     name: 'SFVGA',
     shortName: 'SFVGA',
