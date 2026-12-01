@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   SafeAreaView,
-  Switch,
   Modal,
   KeyboardAvoidingView,
   Platform,
@@ -32,6 +31,7 @@ import type { RootStackParamList } from '@/navigation/RootNavigator';
 import { useAdminAccess } from '@/hooks/useAdminAccess';
 import { ADMIN_DASHBOARD_PERMISSIONS } from '@sfvga/shared-types';
 import { toDate, formatEventDate } from '@/utils/dateFormat';
+import { NotificationToggle } from '@/components/ui/NotificationToggle';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -372,14 +372,10 @@ export default function ProfileScreen() {
                         : 'Get important SFVGA updates'}
                 </Text>
               </View>
-              <Switch
+              <NotificationToggle
                 value={pushStatus === 'enabled'}
                 onValueChange={(value) => void handlePushToggle(value)}
                 disabled={pushBusy || pushStatus === 'loading'}
-                trackColor={{ true: colors.brand, false: colors.border }}
-                thumbColor={colors.white}
-                {...(Platform.OS === 'web' ? { activeThumbColor: colors.white } : {})}
-                ios_backgroundColor={colors.border}
                 accessibilityLabel="Phone notifications"
                 accessibilityHint="Allows SFVGA to send notifications to this phone"
               />
@@ -397,14 +393,10 @@ export default function ProfileScreen() {
               >
                 Announcements
               </Text>
-              <Switch
+              <NotificationToggle
                 value={announcements}
                 onValueChange={handleAnnouncementsToggle}
                 disabled={pushBusy || pushStatus === 'unavailable'}
-                trackColor={{ true: colors.brand, false: colors.border }}
-                thumbColor={colors.white}
-                {...(Platform.OS === 'web' ? { activeThumbColor: colors.white } : {})}
-                ios_backgroundColor={colors.border}
                 accessibilityLabel="Announcements notifications"
               />
             </View>
@@ -421,14 +413,10 @@ export default function ProfileScreen() {
               >
                 Event reminders
               </Text>
-              <Switch
+              <NotificationToggle
                 value={eventReminders}
                 onValueChange={handleEventRemindersToggle}
                 disabled={pushBusy || pushStatus === 'unavailable'}
-                trackColor={{ true: colors.brand, false: colors.border }}
-                thumbColor={colors.white}
-                {...(Platform.OS === 'web' ? { activeThumbColor: colors.white } : {})}
-                ios_backgroundColor={colors.border}
                 accessibilityLabel="Event reminder notifications"
               />
             </View>

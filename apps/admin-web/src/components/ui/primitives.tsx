@@ -25,13 +25,13 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6">
-      <p className="mb-2 text-xs font-semibold uppercase leading-[18px] tracking-[1.5px] text-muted">SFVGA Administration</p>
-      <div aria-hidden="true" className="mb-3 h-0.5 w-[34px] bg-accent" />
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 className="min-w-0 max-w-full flex-[1_0_auto] break-normal font-editorial text-[clamp(30px,8vw,40px)] font-semibold leading-[46px] tracking-[-0.5px] text-ink">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2">
+        <p className="text-xs font-semibold uppercase leading-[18px] tracking-[1.5px] text-muted">SFVGA<span className="hidden sm:inline"> Administration</span></p>
+        {actions ? <div className="row-span-3 flex max-w-[160px] flex-wrap items-center justify-end gap-2 [&_button]:whitespace-normal">{actions}</div> : null}
+        <div aria-hidden="true" className="h-0.5 w-[34px] bg-accent" />
+        <h1 className={`min-w-0 break-normal font-editorial text-[clamp(30px,8vw,40px)] font-semibold leading-[46px] tracking-[-0.5px] text-ink ${actions ? 'max-sm:col-span-2' : ''}`}>
           {title}
         </h1>
-        {actions ? <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div> : null}
       </div>
       {description ? <p className="mt-2 max-w-2xl text-base leading-6 text-muted">{description}</p> : null}
     </div>

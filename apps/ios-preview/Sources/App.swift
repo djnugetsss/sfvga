@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import UserNotifications
 
 @main
 struct SFVGAPreviewApp: App {
@@ -9,6 +10,15 @@ struct SFVGAPreviewApp: App {
             Browser()
                 .background(Color(red: 0.98, green: 0.96, blue: 0.94))
                 .ignoresSafeArea(.keyboard)
+                .task {
+                    let center = UNUserNotificationCenter.current()
+                    let settings = await center.notificationSettings()
+                    if settings.authorizationStatus == .notDetermined {
+                        let allowed = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+                        if allowed { UIApplication.shared.registerForRemoteNotifications() }
+                        NotificationCenter.default.post(name: .init("SFVGAPermissionChanged"), object: nil)
+                    }
+                }
         }
     }
 }
@@ -23,6 +33,11 @@ struct Browser: UIViewRepresentable {
         configuration.allowsInlineMediaPlayback = true
         configuration.applicationNameForUserAgent = "SFVGAPreview/1.0"
         let view = WKWebView(frame: .zero, configuration: configuration)
+        context.coordinator.permissionObserver = NotificationCenter.default.addObserver(
+            forName: .init("SFVGAPermissionChanged"), object: nil, queue: .main
+        ) { [weak view] _ in
+            view?.evaluateJavaScript("window.dispatchEvent(new Event('sfvga-notification-permission'))", completionHandler: nil)
+        }
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
         view.allowsBackForwardNavigationGestures = true
@@ -38,6 +53,10 @@ struct Browser: UIViewRepresentable {
 
     class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         let push = PushBridge()
+        var permissionObserver: NSObjectProtocol?
+        deinit {
+            if let permissionObserver { NotificationCenter.default.removeObserver(permissionObserver) }
+        }
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                      for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             if let url = navigationAction.request.url {

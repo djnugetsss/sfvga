@@ -36,7 +36,26 @@ export function usePushNotifications() {
 
   useEffect(() => {
     if (paymentTestMode || !uid || !pushEnabled) return;
-    void notificationService.syncPushToken(uid).catch(() => undefined);
+    const sync = () => { void notificationService.syncPushToken(uid).catch(() => undefined); };
+    sync();
+    const browser = globalThis as unknown as {
+      addEventListener?: (name: string, callback: () => void) => void;
+      removeEventListener?: (name: string, callback: () => void) => void;
+      document?: {
+        visibilityState: string;
+        addEventListener: (name: string, callback: () => void) => void;
+        removeEventListener: (name: string, callback: () => void) => void;
+      };
+    };
+    browser.addEventListener?.('focus', sync);
+    const onVisible = () => { if (browser.document?.visibilityState === 'visible') sync(); };
+    browser.document?.addEventListener('visibilitychange', onVisible);
+    browser.addEventListener?.('sfvga-notification-permission', sync);
+    return () => {
+      browser.removeEventListener?.('focus', sync);
+      browser.removeEventListener?.('sfvga-notification-permission', sync);
+      browser.document?.removeEventListener('visibilitychange', onVisible);
+    };
   }, [pushEnabled, uid]);
 
   useEffect(() => {
