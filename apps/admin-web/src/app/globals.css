@@ -117,3 +117,8 @@ h2 {
 /* Keep scroll boundary surfaces consistent with the member app. */
 html, body { background-color: #faf6ef; }
 dialog { background-color: #faf6ef; }
+
+html, body { min-height: 100%; overscroll-behavior-y: none; }
+body { margin: 0; background: #faf6ef; }
+dialog { overscroll-behavior: contain; }
+dialog > div { background: #faf6ef; }

@@ -1,0 +1,3 @@
+build/
+*.xcodeproj/
+Sources/GoogleService-Info.plist

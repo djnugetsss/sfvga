@@ -113,26 +113,28 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <header className="sticky top-0 z-20 flex min-h-[72px] flex-wrap gap-y-2 py-2 items-center justify-between border-b border-border bg-canvas/95 px-4 backdrop-blur md:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          <Image src="/logo.png" alt="SFVGA logo" width={48} height={48} className="shrink-0 object-contain" />
-          <div className="min-w-0 [overflow-wrap:anywhere]">
-            <p className="font-editorial text-base font-bold text-ink sm:text-lg">
+      <header className="sticky top-0 z-20 flex min-h-[72px] gap-2 py-2 items-center justify-between border-b border-border bg-canvas/95 px-4 backdrop-blur md:px-8">
+        <div className="flex min-w-0 items-center gap-2">
+          <Image src="/logo.png" alt="SFVGA logo" width={48} height={48} className="h-10 w-10 sm:h-12 sm:w-12 shrink-0 object-contain" />
+          <div className="min-w-0 break-normal">
+            <p className="font-editorial text-base leading-tight font-bold text-ink sm:text-lg">
               SFVGA Administration
             </p>
             <p className="text-xs font-medium text-muted">Access: {adminAccessLabel(access)}</p>
           </div>
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
+        <div className="ml-1 flex shrink-0 items-center gap-1 sm:gap-4">
           <AdminNotifications />
           <span className="hidden text-sm text-muted lg:inline">
             {userProfile?.displayName || firebaseUser?.phoneNumber || 'Admin'}
           </span>
           <button
             onClick={() => void handleSignOut()}
-            className="min-h-11 rounded-full border border-border bg-surface px-3 text-sm font-semibold text-brand shadow-sm hover:bg-brandSoft sm:px-4 sm:text-sm"
+            aria-label="Sign out" title="Sign out"
+            className="min-h-11 min-w-11 rounded-full border border-border bg-surface px-3 text-sm font-semibold text-brand shadow-sm hover:bg-brandSoft sm:px-4 sm:text-sm"
           >
-            Sign out
+            <svg className="h-5 w-5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M10 4H4v16h6m4-12 4 4-4 4m-6-4h12" /></svg>
+            <span className="hidden sm:inline">Sign out</span>
           </button>
         </div>
       </header>
