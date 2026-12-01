@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import { signInWithCustomToken } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { getFirebaseAuth } from '@/services/firebase';
@@ -100,13 +101,11 @@ export default function AdminSessionPage() {
   }, [router]);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-warmGray50 p-6">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-sm">
-        <h1 className="text-2xl font-bold text-deepBlue">SFVGA Admin</h1>
-        <p className="mt-3 text-sm text-warmGray400">{message}</p>
-        <p className="mt-6 text-sm text-warmGray400">
-          Admin access opens securely from Profile in the SFVGA member app.
-        </p>
+    <main className="flex min-h-screen items-center justify-center bg-canvas p-6">
+      <div className="w-full max-w-md rounded-[14px] border border-border bg-surface p-6 text-center shadow-[0_1px_4px_rgba(74,38,43,0.025)]">
+        <Image src="/logo.png" alt="SFVGA logo" width={72} height={72} className="mx-auto mb-6 h-[72px] w-[72px] object-contain" />
+        <h1 className="font-editorial text-[28px] font-normal leading-[35px] text-brand">SFVGA Admin</h1>
+        <p className="mt-2 text-base leading-6 text-muted">{message}</p>
       </div>
     </main>
   );
