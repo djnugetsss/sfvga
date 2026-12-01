@@ -5,6 +5,7 @@ import { errors } from '../shared/errors';
 export function eventFields(input: Record<string, unknown>): DocumentData {
   const fields: DocumentData = { ...input };
   delete fields.eventId;
+  delete fields.paymentUrl; // Ignore deprecated fields sent by older clients.
   for (const key of ['startAt', 'endAt', 'registrationDeadline']) {
     if (typeof fields[key] === 'string') fields[key] = Timestamp.fromDate(new Date(fields[key]));
   }
@@ -26,10 +27,10 @@ export function validateEventPublication(event: DocumentData): void {
   if (
     event.status === 'published' &&
     priced &&
-    (!event.paymentUrl || !event.registrationDeadline)
+    !event.registrationDeadline
   ) {
     throw errors.failedPrecondition(
-      'Add an HTTPS payment link and registration closing date/time before publishing a priced event.',
+      'Add a registration closing date/time before publishing a priced event.',
     );
   }
 }

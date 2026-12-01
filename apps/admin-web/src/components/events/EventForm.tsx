@@ -1,5 +1,7 @@
 'use client';
 
+import { SFVGA_ZELLE_EMAIL } from '@sfvga/shared-types';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   eventCreateSchema,
@@ -27,7 +29,6 @@ interface FormState {
   locationAddress: string;
   capacity: string;
   registrationDeadline: string;
-  paymentUrl: string;
   priceMember: string;
   priceGuest: string;
   childPricingEnabled: boolean;
@@ -56,7 +57,6 @@ function initialState(event?: Event | null): FormState {
     locationAddress: event?.location?.address ?? '',
     capacity: event?.capacity != null ? String(event.capacity) : '',
     registrationDeadline: deadline ? toDateTimeLocalValue(deadline) : '',
-    paymentUrl: event?.paymentUrl ?? '',
     priceMember: String(pricing.member),
     priceGuest: String(pricing.guest),
     childPricingEnabled: Boolean(pricing.childRule),
@@ -217,7 +217,6 @@ export function EventForm({
     () => ({
       title: state.title.trim(),
       description: state.description.trim(),
-      paymentUrl: state.paymentUrl.trim() || undefined,
       startAt: toIso(state.startAt) ?? '',
       endAt: toIso(state.endAt) ?? '',
       location: {
@@ -508,18 +507,10 @@ export function EventForm({
           </Field>
         </div>
 
-        <Field
-          label="Payment link"
-          error={errors.paymentUrl}
-          hint="HTTPS link for Zelle or another payment service. Required for priced events."
-        >
-          <Input
-            type="url"
-            value={state.paymentUrl}
-            onChange={(e) => set('paymentUrl', e.target.value)}
-            placeholder="https://"
-          />
-        </Field>
+        <div className="rounded-xl border border-border bg-canvas p-4">
+          <p className="font-semibold text-brand">Payment by Zelle</p>
+          <p className="mt-1 text-base text-muted">Members pay their registration total to {SFVGA_ZELLE_EMAIL} using Zelle in their bank’s app, then return to finish registration.</p>
+        </div>
 
         <label className="mt-6 flex cursor-pointer items-center gap-3">
           <input

@@ -30,7 +30,6 @@ export const events_duplicate = onCall(async (request) => {
     'capacity',
     'bannerUrl',
     'flyerUrl',
-    'paymentUrl',
   ]) {
     if (source[key] !== undefined) fields[key] = source[key];
   }

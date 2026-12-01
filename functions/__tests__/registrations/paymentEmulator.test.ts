@@ -113,7 +113,6 @@ integration('manual payment integration with real Auth / Firestore emulators', (
         status: 'published',
         capacity: 1,
         pricing: { member: 10, guest: 20 },
-        paymentUrl: 'https://example.com/pay',
         startAt: Timestamp.fromMillis(Date.now() + 3600000),
         endAt: Timestamp.fromMillis(Date.now() + 7200000),
         registrationDeadline: Timestamp.fromMillis(Date.now() + 1800000),

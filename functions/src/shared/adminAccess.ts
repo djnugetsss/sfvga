@@ -1,3 +1,4 @@
+import { readForRequest } from './requestRead';
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
@@ -175,9 +176,9 @@ export async function requireAdminPermission(
     // person's event roles makes every message and read receipt slower as the
     // organization grows.
     const [isSuperAdmin, organizationGrant, eventGrant] = await Promise.all([
-      hasCurrentSuperAdminClaim(uid),
-      db.doc(`organizationAdminGrants/${uid}`).get(),
-      db.doc(`events/${eventId}/roles/${uid}`).get(),
+      readForRequest(request, `auth:${uid}`, () => hasCurrentSuperAdminClaim(uid)),
+      readForRequest(request, `organizationAdminGrants/${uid}`, () => db.doc(`organizationAdminGrants/${uid}`).get()),
+      readForRequest(request, `events/${eventId}/roles/${uid}`, () => db.doc(`events/${eventId}/roles/${uid}`).get()),
     ]);
     const minimalAccess: AdminAccessSummary = {
       isSuperAdmin,
@@ -187,7 +188,7 @@ export async function requireAdminPermission(
     if (isSuperAdmin) return { uid, access: minimalAccess };
     if (organizationGrant.exists) {
       const grant = organizationGrant.data() as OrganizationAdminGrant;
-      const roleSnap = await db.doc(`adminRoleDefinitions/${grant.roleId}`).get();
+      const roleSnap = await readForRequest(request, `adminRoleDefinitions/${grant.roleId}`, () => db.doc(`adminRoleDefinitions/${grant.roleId}`).get());
       const role = roleSnap.data() as AdminRoleDefinition | undefined;
       if (role?.active && !role.deletedAt && role.permissions?.includes(permission))
         return { uid, access: minimalAccess };
@@ -208,8 +209,8 @@ export async function requireAdminPermission(
         timestampMillis(grant.expiresAt) >= now
       ) {
         const [eventSnap, roleSnap] = await Promise.all([
-          db.doc(`events/${eventId}`).get(),
-          db.doc(`events/${eventId}/roleDefinitions/${grant.roleDefinitionId}`).get(),
+          readForRequest(request, `events/${eventId}`, () => db.doc(`events/${eventId}`).get()),
+          readForRequest(request, `events/${eventId}/roleDefinitions/${grant.roleDefinitionId}`, () => db.doc(`events/${eventId}/roleDefinitions/${grant.roleDefinitionId}`).get()),
         ]);
         const role = roleSnap.data() as EventAdminRoleDefinition | undefined;
         if (
@@ -223,7 +224,7 @@ export async function requireAdminPermission(
     }
     throw errors.permissionDenied('You do not have permission to perform this admin action.');
   }
-  const access = await resolveAdminAccess(uid, request.auth?.token);
+  const access = await readForRequest(request, `access:${uid}`, () => resolveAdminAccess(uid, request.auth?.token));
   if (!hasPermission(access, permission, eventId)) {
     throw errors.permissionDenied('You do not have permission to perform this admin action.');
   }
@@ -232,7 +233,7 @@ export async function requireAdminPermission(
 
 export async function requireSuperAdmin(request: CallableRequest): Promise<string> {
   const uid = requireAuth(request);
-  if (!(await hasCurrentSuperAdminClaim(uid))) {
+  if (!(await readForRequest(request, `auth:${uid}`, () => hasCurrentSuperAdminClaim(uid)))) {
     throw errors.permissionDenied('Only a Super Admin can manage organization admin roles.');
   }
   return uid;
@@ -247,8 +248,8 @@ export async function requireOrganizationPermission(
   // Organization actions never use event-scoped grants. Avoid resolving every
   // event assignment (and its event/role documents) for a single event save.
   const [isSuperAdmin, grantSnap] = await Promise.all([
-    hasCurrentSuperAdminClaim(uid),
-    db.doc(`organizationAdminGrants/${uid}`).get(),
+    readForRequest(request, `auth:${uid}`, () => hasCurrentSuperAdminClaim(uid)),
+    readForRequest(request, `organizationAdminGrants/${uid}`, () => db.doc(`organizationAdminGrants/${uid}`).get()),
   ]);
   if (isSuperAdmin) {
     return { uid, access: { isSuperAdmin: true, organizationRole: null, eventAccess: [] } };
@@ -257,7 +258,7 @@ export async function requireOrganizationPermission(
   let organizationRole: AdminAccessSummary['organizationRole'] = null;
   if (grantSnap.exists) {
     const grant = grantSnap.data() as OrganizationAdminGrant;
-    const roleSnap = await db.doc(`adminRoleDefinitions/${grant.roleId}`).get();
+    const roleSnap = await readForRequest(request, `adminRoleDefinitions/${grant.roleId}`, () => db.doc(`adminRoleDefinitions/${grant.roleId}`).get());
     if (roleSnap.exists) {
       const role = { id: roleSnap.id, ...roleSnap.data() } as AdminRoleDefinition;
       if (role.active && !role.deletedAt) {

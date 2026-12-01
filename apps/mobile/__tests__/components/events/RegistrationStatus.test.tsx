@@ -18,7 +18,6 @@ const event = {
   id: 'e',
   title: 'Community event',
   status: 'published',
-  paymentUrl: 'https://example.com/pay',
   registrationDeadline: stamp(now + 60000),
   endAt: stamp(now + 7200000),
 } as Event;

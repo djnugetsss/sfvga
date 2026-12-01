@@ -34,8 +34,8 @@ for (const [index, role] of ['member', 'organizer'].entries()) {
 for (const [id, title, price] of [['payment-test-priced', 'TEST — payment verification', 10], ['payment-test-free', 'TEST — free registration', 0]]) {
   const ref = db.doc(`events/${id}`);
   if ((await ref.get()).exists) continue;
-  await ref.set({ title, description: 'This is isolated test data. No money is collected. The example.com link stands in for a payment service; return to SFVGA to finish registration.',
-    status: 'published', paymentUrl: 'https://example.com/?sfvga-payment-test',
+  await ref.set({ title, description: 'This is isolated test data. No money is collected. Review the Zelle instructions and return to SFVGA to finish registration.',
+    status: 'published',
     pricing: { member: price, guest: price }, faqs: [], capacity: 50,
     location: { name: 'Test venue', address: 'Local test environment', lat: 34.2, lng: -118.5 },
     startAt: Timestamp.fromMillis(Date.now() + 2 * 86400000), endAt: Timestamp.fromMillis(Date.now() + 3 * 86400000),

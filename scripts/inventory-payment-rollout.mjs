@@ -83,7 +83,7 @@ for (const event of await listDocuments('events')) {
     duplicateAccounts,
     historicalUnpaidWithoutTickets,
     needsPaymentSetup:
-      priced && (!data.paymentUrl?.startsWith('https://') || !data.registrationDeadline),
+      priced && !data.registrationDeadline,
   });
 }
 console.log(

@@ -18,14 +18,14 @@ export const registrations_create = onCall(async (request) => {
   return db.runTransaction(async (tx) => {
     const [eventSnap, regs, user] = await Promise.all([
       tx.get(eventRef),
-      tx.get(eventRef.collection('registrations')),
+      tx.get(eventRef.collection('registrations').where('userId', '==', uid).limit(1)),
       tx.get(db.doc(`users/${uid}`)),
     ]);
     if (!eventSnap.exists) throw errors.notFound('Event not found.');
     if (!user.exists || user.get('deletionRequestedAt'))
       throw errors.failedPrecondition('This account is being deleted.');
     const event = eventSnap.data()!;
-    const existing = regs.docs.find((d) => d.get('userId') === uid);
+    const existing = regs.docs[0];
     if (existing) {
       return {
         registrationId: existing.id,
@@ -51,15 +51,16 @@ export const registrations_create = onCall(async (request) => {
     );
     if (
       totalAmount > 0 &&
-      (!event.paymentUrl?.startsWith('https://') || !event.registrationDeadline)
+      !event.registrationDeadline
     ) {
-      throw errors.failedPrecondition('Payment setup is not ready. Please contact an organizer.');
+      throw errors.failedPrecondition('The registration deadline is not set. Please contact an organizer.');
     }
-    assertCapacity(
-      event,
-      regs.docs.map((d) => d.data()),
-      input.attendees.length,
-    );
+    // Unlimited events need only this member’s signup, rather than every attendee record.
+    // Capacity-limited events still read the full reservation set inside the transaction.
+    if (event.capacity != null) {
+      const reservations = await tx.get(eventRef.collection('registrations'));
+      assertCapacity(event, reservations.docs.map(d => d.data()), input.attendees.length);
+    }
     const ref = eventRef.collection('registrations').doc(uid);
     const now = Timestamp.now();
     const registration = {

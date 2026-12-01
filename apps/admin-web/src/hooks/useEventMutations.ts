@@ -183,7 +183,6 @@ export function useEventMutations() {
           ...input,
           eventId,
           ...mediaPatch,
-          paymentUrl: input.paymentUrl || null,
           registrationDeadline: input.registrationDeadline || null,
           capacity: input.capacity ?? null,
           photoAlbumUrl: input.photoAlbumUrl || null,

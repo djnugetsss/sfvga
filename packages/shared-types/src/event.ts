@@ -6,7 +6,6 @@ export interface Event {
   id: string;
   title: string;
   description: string;
-  paymentUrl?: string;
   /** Card / detail header image (thumbnail). */
   bannerUrl?: string;
   /** Full event flyer (image or PDF) for members to open from Event Detail. */

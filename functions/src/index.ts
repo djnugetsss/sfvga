@@ -59,7 +59,7 @@ export { registrations_create } from './registrations/create';
 export { registrations_update } from './registrations/update';
 export { registrations_cancel } from './registrations/cancel';
 
-// External payment links are verified manually; no provider webhook or payment bypass.
+// Zelle payments are verified manually; no provider webhook or payment bypass.
 
 // tickets
 export { tickets_onRegistrationConfirmed } from './tickets/onRegistrationConfirmed';

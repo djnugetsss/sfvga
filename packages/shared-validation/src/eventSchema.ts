@@ -19,7 +19,6 @@ export type { EventPricing, EventChildRule } from './eventPricing';
 export const eventCreateSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   description: z.string().min(1, 'Description is required'),
-  paymentUrl: z.string().url().refine((url) => url.startsWith('https://'), 'Use an HTTPS payment link').optional(),
   startAt: z.string().datetime(),
   endAt: z.string().datetime(),
   location: eventLocationSchema,

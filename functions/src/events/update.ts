@@ -18,7 +18,6 @@ export const events_update = onCall(async (request) => {
   const raw = { ...request.data };
   const cleared: string[] = [];
   for (const key of [
-    'paymentUrl',
     'registrationDeadline',
     'capacity',
     'photoAlbumUrl',
@@ -50,10 +49,11 @@ export const events_update = onCall(async (request) => {
     if (!snap.exists) throw errors.notFound('Event not found.');
     const fields = eventFields(input);
     const next = { ...snap.data(), ...fields };
+    delete next.paymentUrl;
     for (const key of cleared) delete next[key];
     validateEventPublication(next);
     for (const key of cleared) fields[key] = FieldValue.delete();
-    tx.update(ref, { ...fields, updatedAt: Timestamp.now() });
+    tx.update(ref, { ...fields, paymentUrl: FieldValue.delete(), updatedAt: Timestamp.now() });
   });
   return { eventId };
 });

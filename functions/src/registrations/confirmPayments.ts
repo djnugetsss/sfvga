@@ -1,3 +1,4 @@
+import { SFVGA_ZELLE_EMAIL } from '@sfvga/shared-types';
 import { onCall } from 'firebase-functions/v2/https';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { paymentDecisionsSchema } from '@sfvga/shared-validation';
@@ -47,7 +48,7 @@ export const registrations_confirmPayments = onCall(async (request) => {
               ? `We’re reviewing an issue with your payment for ${event.get('title')}. Your current QR tickets can no longer be used. If your payment is approved again, new tickets will appear in Tickets. An SFVGA organizer will contact you here with the next steps.`
               : `We haven’t been able to verify your payment for ${event.get('title')}. ${
                   actionOpen(event.data()!, reg)
-                    ? 'Please review your payment and use the event’s payment link if needed. If you’ve already paid, send our organizers a message so we can help.'
+                    ? `Please review your Zelle payment to ${SFVGA_ZELLE_EMAIL}. If you’ve already paid, do not send it again; message our organizers so we can help.`
                     : 'Please message our organizers so we can help and arrange a payment-correction exception if needed.'
                 }`;
           notice(

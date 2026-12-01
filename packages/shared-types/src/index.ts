@@ -6,3 +6,5 @@ export * from './announcement';
 export * from './gallery';
 export * from './feedback';
 export * from './admin';
+
+export * from './payment';

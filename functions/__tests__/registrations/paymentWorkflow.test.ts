@@ -88,16 +88,12 @@ describe('manual payment workflow boundaries', () => {
       workflowEligible({ workflowVersion: 1, signupStatus: 'submitted', totalAmount: 0 }),
     ).toBe(true);
   });
-  it('requires payment setup for publication, but not free events or drafts', () => {
-    expect(() => validateEventPublication({ ...event, pricing: { member: 5, guest: 10 } })).toThrow(
-      /payment link/,
-    );
-    expect(() =>
-      validateEventPublication({ ...event, pricing: { member: 0, guest: 0 } }),
-    ).not.toThrow();
-    expect(() =>
-      validateEventPublication({ ...event, status: 'draft', pricing: { member: 5, guest: 10 } }),
-    ).not.toThrow();
+  it('publishes paid events without a payment URL but still requires a closing date', () => {
+    expect(() => validateEventPublication({ ...event, pricing: { member: 5, guest: 10 } })).not.toThrow();
+    expect(() => validateEventPublication({ ...event, registrationDeadline: undefined,
+      pricing: { member: 5, guest: 10 } })).toThrow(/closing date/);
+    expect(() => validateEventPublication({ ...event, registrationDeadline: undefined,
+      pricing: { member: 0, guest: 0 } })).not.toThrow();
   });
   it('requires payer name, bounds confirmation batches and rejects path traversal', () => {
     expect(
@@ -124,10 +120,11 @@ describe('manual payment workflow boundaries', () => {
       }).success,
     ).toBe(false);
   });
-  it('only accepts HTTPS payment links', () => {
-    const schema = eventCreateSchema.shape.paymentUrl;
-    expect(schema.safeParse('https://example.com/pay').success).toBe(true);
-    expect(schema.safeParse('javascript:alert(1)').success).toBe(false);
-    expect(schema.safeParse('http://example.com').success).toBe(false);
+  it('drops deprecated payment URLs from event input', () => {
+    const input = { title: 'Community event', description: 'Event',
+      startAt: '2027-01-01T18:00:00.000Z', endAt: '2027-01-01T20:00:00.000Z',
+      location: { name: 'Hall', address: 'Main St', lat: 34, lng: -118 },
+      pricing: { member: 10, guest: 10 }, paymentUrl: 'https://old.example/pay' };
+    expect(eventCreateSchema.parse(input)).not.toHaveProperty('paymentUrl');
   });
 });
