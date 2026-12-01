@@ -16,6 +16,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Script src="/overlay-appearance.js" strategy="afterInteractive"
           data-member-origin={process.env.NEXT_PUBLIC_MEMBER_WEB_ORIGIN || 'https://sfvga-cabe6.web.app'} />
+        <Script src="/keyboard-layout.js" strategy="beforeInteractive"
+          data-member-origin={process.env.NEXT_PUBLIC_MEMBER_WEB_ORIGIN || 'https://sfvga-cabe6.web.app'} />
         <QueryProvider>
           <AuthProvider>
             <AdminGuard>{children}</AdminGuard>

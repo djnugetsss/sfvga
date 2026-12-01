@@ -76,6 +76,21 @@ struct Browser: UIViewRepresentable {
         ) { [weak view] _ in
             view?.evaluateJavaScript("window.dispatchEvent(new Event('sfvga-notification-permission'))", completionHandler: nil)
         }
+        context.coordinator.keyboardObserver = NotificationCenter.default.addObserver(
+            forName: UIResponder.keyboardWillChangeFrameNotification, object: nil, queue: .main
+        ) { [weak view] note in
+            guard let view, let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+                  let window = view.window else { return }
+            let screenFrame = window.screen.coordinateSpace.convert(frame, to: window)
+            let overlap = window.bounds.intersection(screenFrame)
+            let visible = !overlap.isNull && overlap.height > 120
+            view.evaluateJavaScript("window.dispatchEvent(new CustomEvent('sfvga-native-keyboard', {detail:{visible:\(visible ? "true" : "false")}}))", completionHandler: nil)
+        }
+        context.coordinator.keyboardHideObserver = NotificationCenter.default.addObserver(
+            forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main
+        ) { [weak view] _ in
+            view?.evaluateJavaScript("window.dispatchEvent(new CustomEvent('sfvga-native-keyboard', {detail:{visible:false}}))", completionHandler: nil)
+        }
         startup.webView = view
         context.coordinator.startup = startup
         view.navigationDelegate = context.coordinator
@@ -145,8 +160,12 @@ struct Browser: UIViewRepresentable {
         }
         let push = PushBridge()
         var permissionObserver: NSObjectProtocol?
+        var keyboardObserver: NSObjectProtocol?
+        var keyboardHideObserver: NSObjectProtocol?
         deinit {
             if let permissionObserver { NotificationCenter.default.removeObserver(permissionObserver) }
+            if let keyboardObserver { NotificationCenter.default.removeObserver(keyboardObserver) }
+            if let keyboardHideObserver { NotificationCenter.default.removeObserver(keyboardHideObserver) }
         }
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                      for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {

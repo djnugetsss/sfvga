@@ -140,3 +140,9 @@ html, body { width: 100%; overflow-x: clip; }
 /* Match viewport boundary painting during native and custom dialogs. */
 html { color-scheme: light; }
 dialog::backdrop { background: rgba(81, 53, 36, 0.45); }
+
+/* Keep the dock at its normal bottom position, covered by the software keyboard. */
+html[data-sfvga-keyboard-open] nav[aria-label="Admin navigation"] {
+  visibility: hidden;
+  pointer-events: none;
+}
