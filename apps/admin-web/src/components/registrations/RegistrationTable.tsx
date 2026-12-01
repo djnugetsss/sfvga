@@ -36,6 +36,7 @@ export function RegistrationTable({
   ticketsByRegistration,
   ticketErrors,
 }: RegistrationTableProps) {
+  const [openDetails, setOpenDetails] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<'all' | PaymentStatus>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -197,9 +198,9 @@ export function RegistrationTable({
           )}
         </div>
       ) : null}
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="w-full sm:w-64">
+      <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 sm:flex sm:flex-wrap sm:justify-between">
+        <div className="contents sm:flex sm:flex-wrap sm:items-end sm:gap-3">
+          <div className="col-span-2 min-w-0 sm:w-64">
             <Input
               aria-label="Search registrations by name, phone, or payer"
               placeholder="Search name, phone, or payer"
@@ -207,7 +208,7 @@ export function RegistrationTable({
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="w-full sm:w-48">
+          <div className="min-w-0 sm:w-48">
             <Select
               aria-label="Filter by payment status"
               value={status}
@@ -228,7 +229,7 @@ export function RegistrationTable({
       <p className="mb-3 text-sm text-warmGray400">
         {filtered.length} registration{filtered.length === 1 ? '' : 's'} · {attendeeCount} attendee
         {attendeeCount === 1 ? '' : 's'}
-        {showTickets ? ' · Expand a row to manage tickets' : ''}
+
       </p>
       {filtered.length === 0 ? (
         <EmptyState
@@ -240,7 +241,7 @@ export function RegistrationTable({
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-warmGray400/15 bg-white">
-          <table className="registration-table w-full md:min-w-[720px] text-left text-sm">
+          <table className="registration-table w-full md:min-w-[720px] text-left text-base md:text-sm">
             <thead className="border-b border-warmGray400/15 text-warmGray400">
               <tr>
                 {showTickets ? <th className="w-10 px-2 py-3" aria-label="Expand" /> : null}
@@ -271,16 +272,16 @@ export function RegistrationTable({
                             aria-label={expanded ? 'Collapse tickets' : 'Expand tickets'}
                             onClick={() => setExpandedId(expanded ? null : reg.id)}
                           >
-                            {expanded ? '▾' : '▸'}
+                            <span className="md:hidden">{expanded ? 'Hide tickets' : 'View tickets'}</span><span className="hidden md:inline">{expanded ? '▾' : '▸'}</span>
                           </button>
                         </td>
                       ) : null}
                       <td data-label="Attendees" className="px-4 py-3">
-                        <p className="font-medium text-deepBlue">
+                        <p className="text-base font-semibold text-ink md:text-sm">
                           {reg.attendees.map((a) => a.name).join(', ')}
                         </p>
                         <p className="text-sm text-warmGray400">
-                          {reg.attendees.length} attendee{reg.attendees.length === 1 ? '' : 's'}
+                          {reg.attendees.length} attendee{reg.attendees.length === 1 ? '' : 's'}<span className="md:hidden"> · {formatCurrency(reg.totalAmount)}</span>
                         </p>
                         {summary ? (
                           <p className="mt-1 text-sm text-warmGray400">{summary}</p>
@@ -290,7 +291,19 @@ export function RegistrationTable({
                         {reg.accountPhone || '—'}
                       </td>
                       <td data-label="Payer" className="min-w-40 px-4 py-3 text-muted">
-                        <p>{reg.payerName || '—'}</p>
+                        <details onToggle={event => {
+                          const isOpen = event.currentTarget.open;
+                          setOpenDetails(previous => {
+                            const next = new Set(previous);
+                            if (isOpen) next.add(reg.id); else next.delete(reg.id);
+                            return next;
+                          });
+                        }}>
+                          <summary className="min-h-12 cursor-pointer py-3 font-semibold text-brand">{reg.paymentNote ? 'Payment note & details' : 'Registration details'}{reg.paymentNote && !openDetails.has(reg.id) && !noteExpanded ? <span className="mt-1 block text-sm font-normal text-muted">{reg.paymentNote.slice(0, 48)}{reg.paymentNote.length > 48 ? '…' : ''}</span> : null}</summary>
+                          <div className="space-y-2 border-t border-border pt-3">
+                            <p className="md:hidden"><span className="font-medium">Phone</span> {reg.accountPhone || '—'}</p>
+                            <p><span className="font-medium">Payer</span> {reg.payerName || '—'}</p>
+                            <p className="md:hidden"><span className="font-medium">Registered</span> {toDate(reg.submittedAt ?? reg.createdAt) ? formatDateTime(toDate(reg.submittedAt ?? reg.createdAt)!) : '—'}</p>
                         {reg.paymentNote ? (
                           <div className="mt-2 max-w-64 border-l-2 border-accent/60 pl-3 text-sm text-ink">
                             <p className="font-semibold text-brand">Payment note</p>
@@ -318,6 +331,8 @@ export function RegistrationTable({
                             ) : null}
                           </div>
                         ) : null}
+                          </div>
+                        </details>
                       </td>
                       <td data-label="Payment" className="px-4 py-3">
                         <Badge tone={PAYMENT_TONE[reg.paymentStatus]}>
@@ -340,10 +355,10 @@ export function RegistrationTable({
                         reg.totalAmount > 0 &&
                         reg.signupStatus === 'submitted' ? (
                           <fieldset
-                            className="mt-2 flex gap-3"
+                            className="mt-3 flex flex-wrap gap-2"
                             disabled={review.busy || confirming}
                           >
-                            <legend className="mb-1 text-sm font-semibold text-muted">Paid?</legend>
+                            <legend className="mb-1 text-sm font-semibold text-muted">Payment received?</legend>
                             {[true, false].map((approved) => (
                               <label
                                 key={String(approved)}

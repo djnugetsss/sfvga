@@ -60,7 +60,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-description"
-        className="w-full max-w-md rounded-[24px] border border-border bg-surface p-6 shadow-[0_28px_80px_rgba(68,48,38,0.24)] sm:p-7"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-[24px] border border-border bg-surface p-6 shadow-[0_28px_80px_rgba(68,48,38,0.24)] sm:p-7"
       >
         <div
           className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-errorSoft text-xl text-error"

@@ -63,7 +63,7 @@ export function RegistrationReviewQueue({ events }: { events: Event[] }) {
       className="flex min-h-12 items-center justify-between gap-4 rounded-xl px-2 py-4 hover:bg-surfaceMuted focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
       href={`/events/${event.id}/${destination === 'messages' ? 'messages' : 'registrations'}#registration-${encodeURIComponent(reg.id)}`}
     >
-      <span className="min-w-0">
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <span className="block break-words font-semibold">
           {reg.attendees[0]?.name || 'Registration'}
           {reg.attendees.length > 1 ? ` + ${reg.attendees.length - 1}` : ''}

@@ -8,7 +8,7 @@ export function Card({
   className?: string;
 }) {
   return (
-    <div className={`rounded-[14px] border border-border bg-surface p-4 ${className}`}>
+    <div className={`min-w-0 rounded-[14px] border border-border bg-surface p-4 ${className}`}>
       {children}
     </div>
   );
@@ -28,8 +28,8 @@ export function PageHeader({
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2">
         <p className="text-xs font-semibold uppercase leading-[18px] tracking-[1.5px] text-muted">SFVGA<span className="hidden sm:inline"> Administration</span></p>
         {actions ? <div className="row-span-3 flex max-w-[160px] flex-wrap items-center justify-end gap-2 [&_button]:whitespace-normal">{actions}</div> : null}
-        <div aria-hidden="true" className="h-0.5 w-[34px] bg-accent" />
-        <h1 className={`min-w-0 break-normal font-editorial text-[clamp(30px,8vw,40px)] font-semibold leading-[46px] tracking-[-0.5px] text-ink ${actions ? 'max-sm:col-span-2' : ''}`}>
+        <div aria-hidden="true" className="col-start-1 h-0.5 w-[34px] bg-accent" />
+        <h1 className={`col-start-1 min-w-0 break-normal font-editorial text-[clamp(30px,8vw,40px)] font-semibold leading-[46px] tracking-[-0.5px] text-ink ${actions ? 'max-sm:col-span-2' : ''}`}>
           {title}
         </h1>
       </div>

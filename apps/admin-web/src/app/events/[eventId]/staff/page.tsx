@@ -236,11 +236,7 @@ export default function EventStaffPage() {
       <PageHeader
         title="Event Roles"
         description={event?.title ?? 'Loading event…'}
-        actions={
-          <Link href={`/events/${eventId}`} className="text-sm font-medium text-accentStrong">
-            Back to event
-          </Link>
-        }
+        actions={canManageDefinitions ? <Button onClick={() => setEditing('new')}>Create event role</Button> : null}
       />
       <EventNavigation eventId={eventId} />
       {error || rolesQuery.isError ? (
@@ -248,11 +244,6 @@ export default function EventStaffPage() {
           message={error ?? "Couldn't load event roles."}
           onRetry={() => void rolesQuery.refetch()}
         />
-      ) : null}
-      {canManageDefinitions ? (
-        <div className="mb-5">
-          <Button onClick={() => setEditing('new')}>Create event role</Button>
-        </div>
       ) : null}
       {editing ? (
         <EventRoleForm
@@ -276,7 +267,7 @@ export default function EventStaffPage() {
                   key={role.id}
                   className="flex flex-wrap items-center justify-between gap-3 py-3"
                 >
-                  <div>
+                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     <p className="font-medium text-deepBlue">{role.name}</p>
                     <p className="text-sm text-warmGray400">
                       {role.permissions.length} event permissions
@@ -380,7 +371,7 @@ export default function EventStaffPage() {
                   key={grant.id}
                   className="flex flex-wrap items-center justify-between gap-3 py-3"
                 >
-                  <div>
+                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     <p className="font-medium text-deepBlue">
                       {member?.displayName ?? grant.userId}{' '}
                       <span className="font-normal text-warmGray400">

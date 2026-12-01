@@ -122,13 +122,14 @@ export function GrantAdminControl({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-[12rem] flex-1 sm:max-w-56">
+        <div className="w-full min-w-0 sm:min-w-[12rem] sm:flex-1 sm:max-w-56">
           <Select
             aria-label="Admin role"
             value={roleId}
             onChange={(event) => setRoleId(event.target.value)}
             disabled={busy || presidentLocked || isOwnSuperAdminAccess}
           >
+            <option value="" disabled>Select a role</option>
             {roles.map((role) => (
               <option key={role.id} value={role.id}>
                 {role.name}

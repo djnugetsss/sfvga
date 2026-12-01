@@ -30,11 +30,7 @@ export default function EventRegistrationsPage() {
       <PageHeader
         title="Registrations"
         description={event ? `${event.title} — manage registrations and tickets` : 'Loading event…'}
-        actions={
-          <Link href={`/events/${eventId}`} className="text-sm font-medium text-accentStrong">
-            Back to event
-          </Link>
-        }
+
       />
 
       <EventNavigation eventId={eventId} />
@@ -60,7 +56,13 @@ export default function EventRegistrationsPage() {
           </div>
           <div className="space-y-4 md:hidden">{[0, 1, 2].map(row => (
             <div key={row} className="space-y-3 rounded-xl border border-border p-4">
-              {[0, 1, 2, 3, 4, 5].map(field => <Skeleton key={field} className="h-6 w-2/3" />)}
+              <Skeleton className="h-6 w-2/3" />
+              <Skeleton className="h-4 w-1/3" />
+              <div className="space-y-3 border-y border-border py-3">
+                <Skeleton className="h-6 w-32" />
+                <div className="flex gap-3"><Skeleton className="h-12 w-20" /><Skeleton className="h-12 w-20" /></div>
+              </div>
+              <Skeleton className="h-12 w-1/2" />
             </div>
           ))}</div>
           <div className="hidden md:block overflow-x-auto rounded-xl border border-border bg-surface">

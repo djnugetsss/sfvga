@@ -115,12 +115,12 @@ export default function EventDetailPage() {
         <>
           <PageHeader
             title={event.title}
-            description="Edit details, media, and the post-event photo album link."
+            description="Manage this event."
           />
           <EventNavigation
             eventId={eventId}
             actions={
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto">
                 <Badge tone={event.status === 'published' ? 'success' : 'neutral'}>
                   {event.status}
                 </Badge>
@@ -146,6 +146,9 @@ export default function EventDetailPage() {
             </p>
           ) : null}
           {canEdit ? (
+            <details className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
+              <summary className="min-h-12 cursor-pointer py-3 text-lg font-semibold text-brand">Edit event details</summary>
+              <div className="pt-4">
             <EventForm
               key={`${event.id}-${event.updatedAt?.seconds ?? ''}-${event.updatedAt?.nanoseconds ?? ''}`}
               event={event}
@@ -153,6 +156,8 @@ export default function EventDetailPage() {
               submitLabel="Save changes"
               onSubmit={handleSubmit}
             />
+              </div>
+            </details>
           ) : (
             <EmptyState message="You have view-only access to this event." />
           )}
