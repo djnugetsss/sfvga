@@ -81,3 +81,20 @@ export function isAdminReadyPayload(raw: unknown): boolean {
     (raw as { type?: string }).type === ADMIN_READY,
   );
 }
+
+/** The dashboard has authenticated and rendered its shell, rather than merely loading HTML. */
+export function isAdminOpenedPayload(raw: unknown): boolean {
+  if (typeof raw === 'string') {
+    try { return (JSON.parse(raw) as { type?: string })?.type === 'sfvga-admin-opened'; }
+    catch { return false; }
+  }
+  return Boolean(raw && typeof raw === 'object' && 'type' in raw && raw.type === 'sfvga-admin-opened');
+}
+
+export function isAdminFailedPayload(raw: unknown): boolean {
+  if (typeof raw === 'string') {
+    try { return (JSON.parse(raw) as { type?: string })?.type === 'sfvga-admin-failed'; }
+    catch { return false; }
+  }
+  return Boolean(raw && typeof raw === 'object' && 'type' in raw && raw.type === 'sfvga-admin-failed');
+}

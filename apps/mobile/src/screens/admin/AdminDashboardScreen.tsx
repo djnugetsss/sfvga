@@ -14,6 +14,8 @@ import {
   getAdminSessionUrl,
   isAdminClosedPayload,
   isAdminReadyPayload,
+  isAdminOpenedPayload,
+  isAdminFailedPayload,
 } from './adminEmbedShared';
 
 /**
@@ -55,6 +57,15 @@ export default function AdminDashboardScreen() {
         setLoadError('Your account does not currently have admin access.');
       });
   }, []);
+
+  useEffect(() => {
+    if (!loading) return;
+    const timeout = setTimeout(() => {
+      setLoading(false);
+      setLoadError('The admin dashboard took too long to open. Return to Home and try again.');
+    }, 45_000);
+    return () => clearTimeout(timeout);
+  }, [loading]);
 
   if (loadError) {
     return (
@@ -107,6 +118,11 @@ export default function AdminDashboardScreen() {
           style={styles.webview}
           onMessage={(event) => {
             const data = event.nativeEvent.data;
+            if (isAdminFailedPayload(data)) {
+              setLoading(false);
+              setLoadError('Admin access could not be verified. Return to Home and try again.');
+            }
+            if (isAdminOpenedPayload(data)) setLoading(false);
             if (isAdminClosedPayload(data)) returnToMemberHome();
             if (customToken && isAdminReadyPayload(data)) {
               webViewRef.current?.postMessage(JSON.stringify({ type: ADMIN_SESSION, customToken }));
@@ -122,7 +138,6 @@ export default function AdminDashboardScreen() {
               url === 'about:blank' || url === adminOrigin || url.startsWith(`${adminOrigin}/`)
             );
           }}
-          onLoadEnd={() => setLoading(false)}
           onError={() => {
             setLoading(false);
             setLoadError(`Make sure the admin app is running at ${adminBase}`);

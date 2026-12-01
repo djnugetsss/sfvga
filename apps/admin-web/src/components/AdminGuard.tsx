@@ -34,7 +34,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
 
     if (publicPath) {
       // Already fully authorized users shouldn't sit on the login screen.
-      if (isAuthorized) router.replace(defaultAdminPath(access));
+      if (isAuthorized && !pathname?.startsWith('/session')) router.replace(defaultAdminPath(access));
       return;
     }
 
@@ -49,10 +49,11 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
       if (isEmbeddedInMemberApp()) notifyMemberAppClosed();
       else router.replace('/session?forbidden=1');
     }
-  }, [access, isLoading, publicPath, isAuthorized, firebaseUser, isAdmin, router]);
+  }, [access, isLoading, publicPath, isAuthorized, firebaseUser, isAdmin, pathname, router]);
 
-  if (isLoading) return <Spinner label="Loading…" />;
+  // Session handoff must survive Firebase auth changes; unmounting it restarts the token exchange.
   if (publicPath) return <>{children}</>;
+  if (isLoading) return <Spinner label="Loading…" />;
   if (isAuthorized) return <AdminShell>{children}</AdminShell>;
   return <Spinner label="Loading…" />;
 }

@@ -1,4 +1,4 @@
-import React, { createElement, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -12,6 +12,8 @@ import {
   getAdminSessionUrl,
   isAdminClosedPayload,
   isAdminReadyPayload,
+  isAdminOpenedPayload,
+  isAdminFailedPayload,
 } from './adminEmbedShared';
 
 type BrowserMessageEvent = {
@@ -33,6 +35,7 @@ export default function AdminDashboardScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const sessionUrl = useMemo(() => getAdminSessionUrl(), []);
   const adminOrigin = useMemo(() => getAdminOrigin(), []);
+  const frameRef = useRef<{ contentWindow: BrowserMessageEvent['source'] } | null>(null);
   const [customToken, setCustomToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -65,7 +68,12 @@ export default function AdminDashboardScreen() {
 
   useEffect(() => {
     const onMessage = (event: BrowserMessageEvent) => {
-      if (event.origin !== adminOrigin) return;
+      if (event.origin !== adminOrigin || event.source !== frameRef.current?.contentWindow) return;
+      if (isAdminFailedPayload(event.data)) {
+        setLoading(false);
+        setLoadError('Admin access could not be verified. Return to Home and try again.');
+      }
+      if (isAdminOpenedPayload(event.data)) setLoading(false);
       if (isAdminClosedPayload(event.data)) returnToMemberHome();
       if (customToken && isAdminReadyPayload(event.data)) {
         event.source?.postMessage({ type: ADMIN_SESSION, customToken }, adminOrigin);
@@ -75,6 +83,15 @@ export default function AdminDashboardScreen() {
     w.addEventListener('message', onMessage);
     return () => w.removeEventListener('message', onMessage);
   }, [adminOrigin, customToken, returnToMemberHome]);
+
+  useEffect(() => {
+    if (!loading) return;
+    const timeout = setTimeout(() => {
+      setLoading(false);
+      setLoadError('The admin dashboard took too long to open. Return to Home and try again.');
+    }, 45_000);
+    return () => clearTimeout(timeout);
+  }, [loading]);
 
   if (loadError) {
     return (
@@ -122,9 +139,9 @@ export default function AdminDashboardScreen() {
           </View>
         ) : null}
         {createElement('iframe', {
+          ref: (frame: unknown) => { frameRef.current = frame as typeof frameRef.current; },
           src: sessionUrl,
           title: 'SFVGA Admin dashboard',
-          onLoad: () => setLoading(false),
           onError: () => {
             setLoading(false);
             setLoadError(`Make sure the admin app is running at ${adminBase}`);

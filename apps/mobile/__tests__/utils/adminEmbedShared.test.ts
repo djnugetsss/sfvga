@@ -1,4 +1,4 @@
-import { resolveAdminOrigin } from '@/screens/admin/adminEmbedShared';
+import { isAdminOpenedPayload, isAdminFailedPayload, resolveAdminOrigin } from '@/screens/admin/adminEmbedShared';
 
 const production = 'https://sfvga-app-admin-web-omega.vercel.app';
 
@@ -20,4 +20,13 @@ describe('admin dashboard origin', () => {
   it('keeps an explicit hosted admin URL', () => {
     expect(resolveAdminOrigin(production, 'ios')).toBe(production);
   });
+});
+
+it('distinguishes a fully opened admin shell from the token-request handshake', () => {
+  expect(isAdminOpenedPayload({ type: 'sfvga-admin-ready' })).toBe(false);
+  expect(isAdminOpenedPayload({ type: 'sfvga-admin-opened' })).toBe(true);
+  expect(isAdminOpenedPayload('{"type":"sfvga-admin-opened"}')).toBe(true);
+  expect(isAdminOpenedPayload('not json')).toBe(false);
+  expect(isAdminFailedPayload('{"type":"sfvga-admin-failed"}')).toBe(true);
+  expect(isAdminFailedPayload({ type: 'sfvga-admin-ready' })).toBe(false);
 });

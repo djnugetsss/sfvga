@@ -30,21 +30,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const auth = getFirebaseAuth();
     let profileUnsub: (() => void) | null = null;
+    let revision = 0;
+    let resolvedUid: string | null = null;
 
     // onIdTokenChanged also fires on token refresh, so newly-granted admin claims are
     // picked up without a full sign-out/in cycle (admin claims are read off the token).
     const authUnsub = onIdTokenChanged(auth, async (user) => {
+      const currentRevision = ++revision;
       profileUnsub?.();
       profileUnsub = null;
 
       // A custom-token sign-in can finish while the previous signed-out state is still
       // rendered. Enter loading before resolving access so AdminGuard cannot briefly
       // interpret that transition as a confirmed denial and close the embedded app.
-      setIsLoading(true);
+      if (!user || user.uid !== resolvedUid) setIsLoading(true);
 
       setFirebaseUser(user);
 
       if (!user) {
+        resolvedUid = null;
         setUserProfile(null);
         setIsAdmin(false);
         setAccess(null);
@@ -54,16 +58,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const nextAccess = await functionsClient.auth.getAdminAccess();
+        if (currentRevision !== revision) return;
         const authorized = Boolean(
           nextAccess.isSuperAdmin || nextAccess.organizationRole || nextAccess.eventAccess.length,
         );
         setAccess(nextAccess);
         setIsAdmin(authorized);
       } catch {
+        if (currentRevision !== revision) return;
         setAccess(null);
         setIsAdmin(false);
       }
 
+      if (currentRevision !== revision) return;
+      resolvedUid = user.uid;
       const ref = doc(getFirestoreDb(), 'users', user.uid);
       profileUnsub = onSnapshot(
         ref,
@@ -75,6 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => {
+      revision++;
       profileUnsub?.();
       authUnsub();
     };

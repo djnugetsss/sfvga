@@ -57,6 +57,9 @@ export default function AdminSessionPage() {
       } catch {
         used = false;
         setMessage('Admin access could not be verified. Return to the member app and try again.');
+        const failure = { type: 'sfvga-admin-failed' };
+        if (window.parent !== window) MEMBER_ORIGINS.forEach(origin => window.parent.postMessage(failure, origin));
+        (window as NativeBridgeWindow).ReactNativeWebView?.postMessage(JSON.stringify(failure));
       }
     };
     const receiveWindow = (event: MessageEvent) => {

@@ -8,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { hasCapability, hasEventPermission, adminAccessLabel, type Capability } from '@/lib/permissions';
 import { isTrustedAdminSessionMessage } from '@/lib/adminSessionMessages';
-import { notifyMemberAppClosed } from '@/lib/adminAppReturn';
+import { isEmbeddedInMemberApp, notifyMemberAppClosed } from '@/lib/adminAppReturn';
 import { AdminNotifications } from '@/components/notifications/AdminNotifications';
 import { fetchAdminRoles } from '@/hooks/useAdminRoles';
 
@@ -90,6 +90,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const { firebaseUser, userProfile, access, signOut } = useAdminAuth();
   const visitedPaths = useRef<string[]>([]);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
+  useEffect(() => {
+    const payload = { type: 'sfvga-admin-opened' };
+    if (window.parent !== window) {
+      window.parent.postMessage(payload, process.env.NEXT_PUBLIC_MEMBER_WEB_ORIGIN || 'https://sfvga-cabe6.web.app');
+    }
+    (window as Window & { ReactNativeWebView?: { postMessage: (message: string) => void } })
+      .ReactNativeWebView?.postMessage(JSON.stringify(payload));
+  }, []);
   useEffect(() => {
     if (pathname && visitedPaths.current.at(-1) !== pathname) visitedPaths.current.push(pathname);
   }, [pathname]);
@@ -141,9 +151,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, [access?.isSuperAdmin, queryClient]);
 
   const handleSignOut = async () => {
-    await signOut();
-    if (!notifyMemberAppClosed()) {
-      router.replace('/session');
+    if (signingOut) return;
+    // Capture before Firebase notifies the guard, which may already close the embed.
+    const embedded = isEmbeddedInMemberApp();
+    setSigningOut(true);
+    setSignOutError(null);
+    try {
+      await signOut();
+      queryClient.clear();
+      if (embedded) notifyMemberAppClosed();
+      else router.replace('/session');
+    } catch {
+      setSignOutError('Couldn’t sign out. Please try again.');
+      setSigningOut(false);
     }
   };
 
@@ -172,7 +192,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </span>
           <button
             onClick={() => void handleSignOut()}
-            aria-label="Sign out" title="Sign out"
+            aria-label="Sign out" title="Sign out" disabled={signingOut} aria-busy={signingOut}
             className="min-h-11 min-w-11 rounded-full border border-border bg-surface px-3 text-sm font-semibold text-brand shadow-sm hover:bg-brandSoft sm:px-4 sm:text-sm"
           >
             <svg className="h-5 w-5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M10 4H4v16h6m4-12 4 4-4 4m-6-4h12" /></svg>
@@ -182,6 +202,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main key={sectionVisit} className="mx-auto w-full max-w-[1120px] flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pt-4">
+        {signOutError ? <p role="alert" className="mb-3 text-brand">{signOutError}</p> : null}
         {parentSection ? <Link href={parentSection.href} className="mb-3 inline-flex min-h-12 items-center gap-2 text-base font-medium text-brand"><span aria-hidden="true">←</span> Back to {parentSection.label.toLowerCase()}</Link> : null}
         {children}
       </main>

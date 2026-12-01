@@ -1,0 +1,31 @@
+import '@testing-library/jest-dom';
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { AdminShell } from '@/components/layout/AdminShell';
+const signOut = jest.fn(), replace = jest.fn(), clear = jest.fn(), notify = jest.fn();
+jest.mock('next/navigation', () => ({ usePathname: () => '/dashboard', useRouter: () => ({ replace }) }));
+jest.mock('next/image', () => ({ __esModule: true, default: () => null }));
+jest.mock('next/link', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => children }));
+jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ clear }) }));
+jest.mock('@/hooks/useAdminAuth', () => ({ useAdminAuth: () => ({ signOut, access: null }) }));
+jest.mock('@/hooks/useAdminRoles', () => ({ fetchAdminRoles: jest.fn() }));
+jest.mock('@/components/notifications/AdminNotifications', () => ({ AdminNotifications: () => null }));
+jest.mock('@/lib/adminAppReturn', () => ({ isEmbeddedInMemberApp: () => true, notifyMemberAppClosed: () => notify() }));
+beforeEach(() => jest.clearAllMocks());
+it('does not reopen session setup if the guard has already closed the embedded dashboard', async () => {
+  signOut.mockResolvedValue(undefined);
+  notify.mockReturnValue(false);
+  render(<AdminShell>Dashboard</AdminShell>);
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  await waitFor(() => expect(clear).toHaveBeenCalled());
+  expect(notify).toHaveBeenCalledTimes(1);
+  expect(replace).not.toHaveBeenCalled();
+});
+it('shows a retryable error when Firebase sign-out fails', async () => {
+  signOut.mockRejectedValue(new Error('offline'));
+  render(<AdminShell>Dashboard</AdminShell>);
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t sign out');
+  expect(screen.getByRole('button', { name: 'Sign out' })).not.toBeDisabled();
+  expect(notify).not.toHaveBeenCalled();
+});
