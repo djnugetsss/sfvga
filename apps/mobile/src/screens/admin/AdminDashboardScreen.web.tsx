@@ -5,7 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '@/providers/ThemeProvider';
 import type { RootStackParamList } from '@/navigation/RootNavigator';
 import { functionsClient } from '@/services/functionsClient';
-import { AdminDashboardSkeleton } from '@/components/ui/AdminDashboardSkeleton';
+import { AdminOpeningScreen } from '@/components/ui/AdminOpeningScreen';
 import {
   ADMIN_SESSION,
   getAdminOrigin,
@@ -135,7 +135,7 @@ export default function AdminDashboardScreen() {
             accessibilityLabel="Loading admin dashboard"
             accessibilityState={{ busy: true }}
           >
-            <AdminDashboardSkeleton />
+            <AdminOpeningScreen />
           </View>
         ) : null}
         {createElement('iframe', {
