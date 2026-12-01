@@ -127,16 +127,16 @@ export function AdminNotifications() {
                 </button>
               ))}
             </div>
-            <button
+            {feed.unreadCount > 0 ? <button
               type="button"
-              disabled={busy || !feed.unreadCount}
+              disabled={busy}
               className="min-h-12 text-base underline underline-offset-4 disabled:opacity-50"
               onClick={() =>
                 void markRead(feed.items.filter((item) => !item.readAt).map((item) => item.id))
               }
             >
               Mark all read
-            </button>
+            </button> : <span role="status" className="inline-flex min-h-12 items-center text-base text-muted">All read</span>}
           </div>
           {error ? (
             <p role="alert" className="px-5 py-2 text-base text-error">

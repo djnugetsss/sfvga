@@ -208,22 +208,22 @@ export default function NotificationsScreen() {
             </TouchableOpacity>
           ))}
         </View>
-        <TouchableOpacity
-          onPress={markAllRead}
-          disabled={unreadCount === 0}
-          accessibilityRole="button"
-          accessibilityLabel={`Mark all ${unreadCount} notifications as read`}
-          style={styles.markAllButton}
-        >
-          <Text
-            style={[
-              styles.smallText,
-              { color: colors.brand, textDecorationLine: 'underline', opacity: unreadCount ? 1 : 0.45 },
-            ]}
+        {unreadCount > 0 ? (
+          <Pressable
+            onPress={() => markAllRead()}
+            accessibilityRole="button"
+            accessibilityLabel={`Mark all ${unreadCount} notifications as read`}
+            style={styles.markAllButton}
           >
-            Mark all read
-          </Text>
-        </TouchableOpacity>
+            <Text style={[styles.smallText, { color: colors.brand, textDecorationLine: 'underline' }]}>
+              Mark all read
+            </Text>
+          </Pressable>
+        ) : (
+          <View style={styles.markAllButton} accessibilityLiveRegion="polite">
+            <Text style={[styles.smallText, { color: colors.textSecondary }]}>All read</Text>
+          </View>
+        )}
       </View>
       <ScrollView
         style={compact ? styles.mobileScroll : styles.scroll}

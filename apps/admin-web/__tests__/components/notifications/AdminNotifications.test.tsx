@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { AdminNotifications } from '@/components/notifications/AdminNotifications';
+let mockUnreadCount = 1;
 const mockMarkRead = jest.fn().mockResolvedValue(undefined);
 const mockDismiss = jest.fn().mockResolvedValue(undefined);
 const mockAccess = { isSuperAdmin: true, organizationRole: null, eventAccess: [] };
@@ -10,7 +11,7 @@ jest.mock('@/hooks/useAdminNotifications', () => ({
     enabled: true,
     isLoading: false,
     isError: false,
-    unreadCount: 1,
+    unreadCount: mockUnreadCount,
     markRead: mockMarkRead,
     dismiss: mockDismiss,
     items: [
@@ -40,6 +41,7 @@ jest.mock('@/hooks/useAdminNotifications', () => ({
 }));
 describe('admin notification center', () => {
   beforeEach(() => {
+    mockUnreadCount = 1;
     mockAccess.isSuperAdmin = true;
     mockMarkRead.mockClear();
     mockDismiss.mockClear();
@@ -82,6 +84,14 @@ describe('admin notification center', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Admin notifications, 1 unread' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }));
     await waitFor(() => expect(mockMarkRead).toHaveBeenCalledWith(['a']));
+  });
+
+  it('shows All read as a status instead of a disabled mark-all button', () => {
+    mockUnreadCount = 0;
+    render(<AdminNotifications />);
+    fireEvent.click(screen.getByRole('button', { name: 'Admin notifications' }));
+    expect(screen.getByRole('status').textContent).toBe('All read');
+    expect(screen.queryByRole('button', { name: 'Mark all read' })).toBeNull();
   });
 
 });

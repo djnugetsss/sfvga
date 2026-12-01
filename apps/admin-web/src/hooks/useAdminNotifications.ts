@@ -124,17 +124,17 @@ export function useAdminNotifications() {
       )));
     } catch (error) {
       client.setQueryData(key, previous);
-      await client.invalidateQueries({ queryKey: key });
+      void client.invalidateQueries({ queryKey: key });
       throw error;
     }
-    await client.invalidateQueries({ queryKey: key });
+    void client.invalidateQueries({ queryKey: key });
   }
   async function dismiss(id: string) {
     if (!uid || !items.some((item) => item.id === id)) return;
     await updateDoc(doc(getFirestoreDb(), 'users', uid, 'adminNotifications', id), {
       dismissedAt: serverTimestamp(),
     });
-    await client.invalidateQueries({ queryKey: key });
+    void client.invalidateQueries({ queryKey: key });
   }
   return {
     items,
