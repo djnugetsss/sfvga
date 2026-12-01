@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { DefaultTheme, NavigationContainer, useNavigationContainerRef, type NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -6,6 +6,7 @@ import { useAuthContext } from '@/providers/AuthProvider';
 import { AuthStack, type AuthStackParamList } from './AuthStack';
 import { MainTabs, type MainTabParamList } from './MainTabs';
 import { linking } from './linking';
+import { useLaunchHandoff } from '@/hooks/useLaunchHandoff';
 import { usePreviewBack } from '@/hooks/usePreviewBack';
 import { LaunchScreen } from '@/components/ui/LaunchScreen';
 import AdminDashboardScreen from '@/screens/admin/AdminDashboardScreen';
@@ -42,6 +43,7 @@ export function RootNavigator() {
   const { isLoading, isProfileLoading, isAuthenticated, userProfile, profileUnavailable, retryProfile } = useAuthContext();
   const { colors } = useTheme();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
+  const [navigationReady, setNavigationReady] = useState(false);
   const goBackFromPreview = useCallback(() => {
     if (!navigationRef.isReady()) return;
     const state = navigationRef.getRootState();
@@ -57,6 +59,7 @@ export function RootNavigator() {
     }
   }, [isAuthenticated, navigationRef]);
   usePreviewBack(goBackFromPreview);
+  useLaunchHandoff(!(isLoading || (isAuthenticated && isProfileLoading)) && (navigationReady || profileUnavailable));
 
   if (isLoading || (isAuthenticated && isProfileLoading)) {
     return <LaunchScreen />;
@@ -73,7 +76,7 @@ export function RootNavigator() {
   const needsProfileSetup = isAuthenticated && !userProfile?.displayName?.trim();
 
   return (
-    <NavigationContainer ref={navigationRef} linking={linking} theme={{
+    <NavigationContainer ref={navigationRef} onReady={() => setNavigationReady(true)} linking={linking} theme={{
       ...DefaultTheme,
       colors: { ...DefaultTheme.colors, background: colors.background, card: colors.background,
         border: colors.border, text: colors.textPrimary, primary: colors.brand },
