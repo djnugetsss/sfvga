@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: 'rgba(81, 53, 36, 0.45)',
   },
   sheet: {
     borderTopLeftRadius: 16,

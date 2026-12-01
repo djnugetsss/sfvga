@@ -1,3 +1,4 @@
+import Script from 'next/script';
 import type { Metadata } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/providers/AuthProvider';
@@ -13,6 +14,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <Script src="/overlay-appearance.js" strategy="afterInteractive"
+          data-member-origin={process.env.NEXT_PUBLIC_MEMBER_WEB_ORIGIN || 'https://sfvga-cabe6.web.app'} />
         <QueryProvider>
           <AuthProvider>
             <AdminGuard>{children}</AdminGuard>

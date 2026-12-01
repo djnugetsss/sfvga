@@ -16,7 +16,7 @@ interface TicketQrModalProps {
 }
 
 /**
- * Full-screen QR view (UI/UX §7). Plain white background regardless of app theme so scanners
+ * Full-screen QR view (UI/UX §7). The QR itself keeps a white background so scanners
  * read the code reliably, with the attendee/event shown above and a "Done" dismiss. Screen
  * brightness is boosted while a valid QR is visible and restored on dismiss.
  */
@@ -38,8 +38,8 @@ export function TicketQrModal({
   if (!visible) return null;
 
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={styles.container}>
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.content}>
           {isRevoked ? (
             <View style={{ alignItems: 'center', paddingHorizontal: spacing.lg }}>
@@ -84,7 +84,6 @@ export function TicketQrModal({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
   },
   content: {
     flex: 1,

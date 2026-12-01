@@ -32,7 +32,7 @@ export function ExternalLinkConfirmModal({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={[styles.backdrop, { backgroundColor: 'rgba(15, 23, 42, 0.55)' }]}>
+      <View style={[styles.backdrop, { backgroundColor: 'rgba(81, 53, 36, 0.45)' }]}>
         <View
           style={[
             styles.card,

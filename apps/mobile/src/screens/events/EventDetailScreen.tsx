@@ -415,7 +415,7 @@ export default function EventDetailScreen() {
       />
 
       {flyerOpen && event.flyerUrl && !isPdfUrl(event.flyerUrl) ? (
-        <Modal visible animationType="fade" onRequestClose={() => setFlyerOpen(false)}>
+        <Modal visible transparent animationType="fade" onRequestClose={() => setFlyerOpen(false)}>
           <SafeAreaView style={[styles.flyerModal, { backgroundColor: colors.background }]}>
             <View
               style={{

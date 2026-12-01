@@ -30,7 +30,7 @@ struct SFVGAPreviewApp: App {
                     .transition(.opacity)
                 }
             }
-                .background(Color(red: 250 / 255, green: 246 / 255, blue: 239 / 255))
+                .background(startup.boundaryColor.ignoresSafeArea())
                 .ignoresSafeArea(.keyboard)
                 .task {
                     let center = UNUserNotificationCenter.current()
@@ -46,6 +46,8 @@ struct SFVGAPreviewApp: App {
 }
 
 final class StartupState: ObservableObject {
+    @Published var dimmed = false
+    var boundaryColor: Color { dimmed ? Color(red: 174 / 255, green: 159 / 255, blue: 148 / 255) : Color(red: 250 / 255, green: 246 / 255, blue: 239 / 255) }
     @Published var loading = true
     @Published var failed = false
     weak var webView: WKWebView?
@@ -63,6 +65,7 @@ struct Browser: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(context.coordinator, name: "sfvgaStartup")
+        configuration.userContentController.add(context.coordinator, name: "sfvgaAppearance")
         configuration.userContentController.add(context.coordinator.push, name: "sfvgaPush")
         configuration.userContentController.addUserScript(WKUserScript(source: PushBridge.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.allowsInlineMediaPlayback = true
@@ -95,13 +98,22 @@ struct Browser: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: WKWebView, context: Context) {}
+    func updateUIView(_ view: WKWebView, context: Context) {
+        let color = startup.dimmed ? UIColor(red: 174 / 255, green: 159 / 255, blue: 148 / 255, alpha: 1) : UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
+        view.backgroundColor = color
+        view.underPageBackgroundColor = color
+        view.scrollView.backgroundColor = color
+    }
 
     class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate, WKScriptMessageHandler {
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.name == "sfvgaStartup", message.frameInfo.isMainFrame,
-                  message.frameInfo.securityOrigin.host == "sfvga-cabe6-merged-preview.web.app",
-                  message.body as? String == "ready" else { return }
+            guard message.frameInfo.isMainFrame,
+                  message.frameInfo.securityOrigin.host == "sfvga-cabe6-merged-preview.web.app" else { return }
+            if message.name == "sfvgaAppearance", let data = message.body as? [String: Any], let dimmed = data["dimmed"] as? Bool {
+                startup?.dimmed = dimmed
+                return
+            }
+            guard message.name == "sfvgaStartup", message.body as? String == "ready" else { return }
             withAnimation(.easeOut(duration: 0.22)) {
                 startup?.loading = false
                 startup?.failed = false
@@ -123,6 +135,7 @@ struct Browser: UIViewRepresentable {
             view.evaluateJavaScript("window.dispatchEvent(new Event('sfvga-back'))", completionHandler: nil)
         }
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            startup?.dimmed = false
             // Keep the cover until React reports that its first screen is ready.
         }
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

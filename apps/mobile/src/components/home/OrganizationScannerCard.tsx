@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   copy: { flex: 1, minWidth: 0 },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.42)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(81, 53, 36, 0.45)' },
   sheet: { maxHeight: '78%', overflow: 'hidden' },
   sheetHeader: {
     flexDirection: 'row',
