@@ -236,9 +236,11 @@ export default function EventStaffPage() {
       <PageHeader
         title="Event Roles"
         description={event?.title ?? 'Loading event…'}
-        actions={canManageDefinitions ? <Button onClick={() => setEditing('new')}>Create event role</Button> : null}
       />
       <EventNavigation eventId={eventId} />
+      {canManageDefinitions ? <div className="mb-5 flex justify-end">
+        <Button onClick={() => setEditing('new')}>Create event role</Button>
+      </div> : null}
       {error || rolesQuery.isError ? (
         <ErrorBanner
           message={error ?? "Couldn't load event roles."}

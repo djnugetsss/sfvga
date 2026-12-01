@@ -35,6 +35,7 @@ export default function EventDetailPage() {
   }, [canEdit, eventId]);
   const { data: event, isLoading, isError, refetch } = useEvent(eventId);
   const { updateEvent, setEventStatus } = useEventMutations();
+  const [savedVersion, setSavedVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
@@ -43,6 +44,8 @@ export default function EventDetailPage() {
     setSaveNotice(null);
     try {
       const result = await updateEvent.mutateAsync({ eventId, input, media });
+      const refreshed = await refetch();
+      if (!refreshed.isError && refreshed.data) setSavedVersion(version => version + 1);
       const notify = result.photoNotify;
       if (notify?.announced) {
         if (notify.registrantCount === 0) {
@@ -146,18 +149,13 @@ export default function EventDetailPage() {
             </p>
           ) : null}
           {canEdit ? (
-            <details className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
-              <summary className="min-h-12 cursor-pointer py-3 text-lg font-semibold text-brand">Edit event details</summary>
-              <div className="pt-4">
             <EventForm
-              key={`${event.id}-${event.updatedAt?.seconds ?? ''}-${event.updatedAt?.nanoseconds ?? ''}`}
+              key={`${event.id}-${savedVersion}`}
               event={event}
               submitting={updateEvent.isPending}
               submitLabel="Save changes"
               onSubmit={handleSubmit}
             />
-              </div>
-            </details>
           ) : (
             <EmptyState message="You have view-only access to this event." />
           )}

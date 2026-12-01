@@ -36,7 +36,6 @@ export function RegistrationTable({
   ticketsByRegistration,
   ticketErrors,
 }: RegistrationTableProps) {
-  const [openDetails, setOpenDetails] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<'all' | PaymentStatus>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -182,7 +181,7 @@ export function RegistrationTable({
                   loading={review.busy}
                   onClick={() => void review.confirm().then(() => setConfirming(false))}
                 >
-                  Confirm and send updates
+                  Confirm updates
                 </Button>
                 <Button
                   variant="secondary"
@@ -194,7 +193,7 @@ export function RegistrationTable({
               </div>
             </>
           ) : (
-            <Button onClick={() => setConfirming(true)}>Confirm payment decisions</Button>
+            <Button onClick={() => setConfirming(true)}>Review decisions</Button>
           )}
         </div>
       ) : null}
@@ -291,16 +290,7 @@ export function RegistrationTable({
                         {reg.accountPhone || '—'}
                       </td>
                       <td data-label="Payer" className="min-w-40 px-4 py-3 text-muted">
-                        <details onToggle={event => {
-                          const isOpen = event.currentTarget.open;
-                          setOpenDetails(previous => {
-                            const next = new Set(previous);
-                            if (isOpen) next.add(reg.id); else next.delete(reg.id);
-                            return next;
-                          });
-                        }}>
-                          <summary className="min-h-12 cursor-pointer py-3 font-semibold text-brand">{reg.paymentNote ? 'Payment note & details' : 'Registration details'}{reg.paymentNote && !openDetails.has(reg.id) && !noteExpanded ? <span className="mt-1 block text-sm font-normal text-muted">{reg.paymentNote.slice(0, 48)}{reg.paymentNote.length > 48 ? '…' : ''}</span> : null}</summary>
-                          <div className="space-y-2 border-t border-border pt-3">
+                          <div className="space-y-1 text-sm text-muted">
                             <p className="md:hidden"><span className="font-medium">Phone</span> {reg.accountPhone || '—'}</p>
                             <p><span className="font-medium">Payer</span> {reg.payerName || '—'}</p>
                             <p className="md:hidden"><span className="font-medium">Registered</span> {toDate(reg.submittedAt ?? reg.createdAt) ? formatDateTime(toDate(reg.submittedAt ?? reg.createdAt)!) : '—'}</p>
@@ -332,7 +322,6 @@ export function RegistrationTable({
                           </div>
                         ) : null}
                           </div>
-                        </details>
                       </td>
                       <td data-label="Payment" className="px-4 py-3">
                         <Badge tone={PAYMENT_TONE[reg.paymentStatus]}>
@@ -389,7 +378,7 @@ export function RegistrationTable({
                             disabled={review.busy}
                             onClick={() => review.discard(reg.id)}
                           >
-                            Discard draft and refresh this row
+                            Refresh registration
                           </Button>
                         ) : null}
                       </td>

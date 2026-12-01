@@ -46,13 +46,15 @@ export function EventNavigation({ eventId, actions }: { eventId: string; actions
     },
     { label: 'Staff', path: '/staff', allowed: canViewStaff },
   ];
+  const visibleItems = items.filter(item => item.allowed);
+  const tabWidths: Record<string, number> = { '': 0.8, '/registrations': 1.4, '/messages': 1.1, '/staff': 0.65 };
   return (
     <nav
       aria-label="Event sections"
-      className="mb-6 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-surface p-2 sm:flex sm:flex-wrap"
+      className="mb-5 border-b border-border"
     >
-      {items
-        .filter((item) => item.allowed)
+      <div className="grid sm:flex" style={{ gridTemplateColumns: visibleItems.map(item => `${tabWidths[item.path]}fr`).join(' ') }}>
+      {visibleItems
         .map((item) => {
           const href = `/events/${eventId}${item.path}`;
           return (
@@ -60,13 +62,15 @@ export function EventNavigation({ eventId, actions }: { eventId: string; actions
               key={href}
               href={href}
               aria-current={pathname === href ? 'page' : undefined}
-              className={`inline-flex min-h-12 items-center justify-center rounded-xl px-3 text-sm font-semibold ${pathname === href ? 'bg-brandSoft text-brand' : 'text-muted hover:bg-surfaceMuted'}`}
+              className={`inline-flex min-h-12 items-center justify-center whitespace-nowrap border-b-2 px-0 text-sm font-semibold sm:px-4 ${pathname === href ? 'border-brand text-brand' : 'border-transparent text-muted hover:bg-surfaceMuted'}`}
+              aria-label={item.label}
             >
-              {item.label}
+              {item.path === '' ? 'Details' : item.label}
             </Link>
           );
         })}
-      {actions ? <div className="col-span-2 mt-1 flex flex-wrap items-center justify-between gap-3 border-t border-border px-2 pt-3 pb-1 sm:ml-auto sm:mt-0 sm:border-0 sm:py-0">{actions}</div> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center justify-between gap-3 py-3">{actions}</div> : null}
     </nav>
   );
 }

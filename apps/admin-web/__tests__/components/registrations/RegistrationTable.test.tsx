@@ -38,10 +38,8 @@ it('shows payment-note text in the registration list and reveals long notes on r
   );
   expect(screen.getByText('Payment note')).toBeTruthy();
   expect(screen.getAllByText(/Bank reference ABCD/).length).toBeGreaterThan(0);
-  const details = screen.getByText('Read full note').closest('details')!;
-  expect(details.open).toBe(false);
-  fireEvent.click(details.querySelector('summary')!);
-  expect(details.open).toBe(true);
+  expect(screen.getByText('Read full note').closest('details')).toBeNull();
+  expect(screen.getByText('Test Payer')).toBeTruthy();
   fireEvent.click(screen.getByText('Read full note'));
   expect(screen.getByText(longNote.trimEnd())).toBeTruthy();
   expect(screen.getAllByText(/Bank reference ABCD/)).toHaveLength(1);

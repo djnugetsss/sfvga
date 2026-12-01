@@ -256,7 +256,7 @@ export function RegistrationConversation({
             disabled={!expiry || !explanation.trim() || busy}
             onClick={() => void submit(true)}
           >
-            Grant exception and notify member
+            Grant exception
           </Button>
         </details>
       ) : null}
