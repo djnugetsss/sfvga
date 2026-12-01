@@ -1,12 +1,13 @@
 'use client';
 
 import Image from 'next/image';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
-import { hasCapability, adminAccessLabel, type Capability } from '@/lib/permissions';
+import { hasCapability, hasEventPermission, adminAccessLabel, type Capability } from '@/lib/permissions';
+import { isTrustedAdminSessionMessage } from '@/lib/adminSessionMessages';
 import { notifyMemberAppClosed } from '@/lib/adminAppReturn';
 import { AdminNotifications } from '@/components/notifications/AdminNotifications';
 import { fetchAdminRoles } from '@/hooks/useAdminRoles';
@@ -88,6 +89,47 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { firebaseUser, userProfile, access, signOut } = useAdminAuth();
+  const visitedPaths = useRef<string[]>([]);
+  useEffect(() => {
+    if (pathname && visitedPaths.current.at(-1) !== pathname) visitedPaths.current.push(pathname);
+  }, [pathname]);
+
+  useEffect(() => {
+    const onBack = (event: MessageEvent) => {
+      const origin = process.env.NEXT_PUBLIC_MEMBER_WEB_ORIGIN || 'https://sfvga-cabe6.web.app';
+      if (event.data?.type !== 'sfvga-back' ||
+          !isTrustedAdminSessionMessage(event, window.parent, window, [origin, 'http://localhost:8081'], false)) return;
+      window.parent.postMessage({ type: 'sfvga-back-handled' }, event.origin);
+      const visible = (element: HTMLElement) => element.getClientRects().length > 0;
+      const dialogs = [...document.querySelectorAll<HTMLElement>('dialog[open],[role="dialog"],[role="alertdialog"]')].filter(visible);
+      const dialog = dialogs.at(-1);
+      if (dialog) {
+        const cancel = [...dialog.querySelectorAll<HTMLButtonElement>('button')].find(button =>
+          visible(button) && /^(cancel|close)$/i.test((button.getAttribute('aria-label') || button.textContent || '').trim()));
+        cancel?.click();
+        return;
+      }
+      const cancelEdit = [...document.querySelectorAll<HTMLButtonElement>('main form button')].find(button =>
+        visible(button) && button.textContent?.trim() === 'Cancel');
+      if (cancelEdit) { cancelEdit.click(); return; }
+      const previous = visitedPaths.current;
+      previous.pop();
+      if (previous.length) { router.push(previous[previous.length - 1]); return; }
+      const segments = (pathname || '/dashboard').split('/').filter(Boolean);
+      if (segments.length > 1) {
+        let parent = '/' + segments.slice(0, -1).join('/');
+        if (segments[0] === 'events') {
+          if (segments.length > 2 && !hasEventPermission(access, segments[1], 'events.view')) parent = '/events';
+          if (parent === '/events' && !hasCapability(access, 'events')) { notifyMemberAppClosed(); return; }
+        }
+        router.push(parent);
+      } else if (pathname !== '/dashboard' && hasCapability(access, 'dashboard')) router.push('/dashboard');
+      else notifyMemberAppClosed();
+    };
+    window.addEventListener('message', onBack);
+    return () => window.removeEventListener('message', onBack);
+  }, [access, pathname, router]);
+
 
   useEffect(() => {
     if (!access?.isSuperAdmin) return;

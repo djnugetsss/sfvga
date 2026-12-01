@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { View } from 'react-native';
-import { DefaultTheme, NavigationContainer, type NavigatorScreenParams } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, useNavigationContainerRef, type NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { AuthStack, type AuthStackParamList } from './AuthStack';
 import { MainTabs, type MainTabParamList } from './MainTabs';
 import { linking } from './linking';
+import { usePreviewBack } from '@/hooks/usePreviewBack';
 import { LaunchScreen } from '@/components/ui/LaunchScreen';
 import AdminDashboardScreen from '@/screens/admin/AdminDashboardScreen';
 import ScannerScreen from '@/screens/scanner/ScannerScreen';
@@ -40,6 +41,23 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export function RootNavigator() {
   const { isLoading, isProfileLoading, isAuthenticated, userProfile, profileUnavailable, retryProfile } = useAuthContext();
   const { colors } = useTheme();
+  const navigationRef = useNavigationContainerRef<RootStackParamList>();
+  const goBackFromPreview = useCallback(() => {
+    if (!navigationRef.isReady()) return;
+    const state = navigationRef.getRootState();
+    const current = state.routes[state.index];
+    if (current.name === 'Main') {
+      navigationRef.navigate('Main', { screen: 'Home' });
+    } else if (navigationRef.canGoBack()) {
+      navigationRef.goBack();
+    } else if (isAuthenticated) {
+      navigationRef.navigate('Main', { screen: 'Home' });
+    } else {
+      navigationRef.navigate('Auth', { screen: 'PhoneSignIn' });
+    }
+  }, [isAuthenticated, navigationRef]);
+  usePreviewBack(goBackFromPreview);
+
   if (isLoading || (isAuthenticated && isProfileLoading)) {
     return <LaunchScreen />;
   }
@@ -55,7 +73,7 @@ export function RootNavigator() {
   const needsProfileSetup = isAuthenticated && !userProfile?.displayName?.trim();
 
   return (
-    <NavigationContainer linking={linking} theme={{
+    <NavigationContainer ref={navigationRef} linking={linking} theme={{
       ...DefaultTheme,
       colors: { ...DefaultTheme.colors, background: colors.background, card: colors.background,
         border: colors.border, text: colors.textPrimary, primary: colors.brand },

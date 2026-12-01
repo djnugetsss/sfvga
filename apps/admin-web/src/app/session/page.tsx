@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { signInWithCustomToken } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { getFirebaseAuth } from '@/services/firebase';
-import { captureAdminReturnFromQuery } from '@/lib/adminAppReturn';
+import { captureAdminReturnFromQuery, notifyMemberAppClosed } from '@/lib/adminAppReturn';
 import { isTrustedAdminSessionMessage } from '@/lib/adminSessionMessages';
 
 const ADMIN_READY = 'sfvga-admin-ready';
@@ -69,6 +69,11 @@ export default function AdminSessionPage() {
           Boolean((window as NativeBridgeWindow).ReactNativeWebView),
         )
       ) return;
+      if (event.data?.type === 'sfvga-back') {
+        window.parent.postMessage({ type: 'sfvga-back-handled' }, event.origin);
+        notifyMemberAppClosed();
+        return;
+      }
       void receiveToken(event.data);
     };
     const receiveDocument: EventListener = (event) => {

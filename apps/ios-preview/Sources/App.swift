@@ -75,7 +75,12 @@ struct Browser: UIViewRepresentable {
         context.coordinator.startup = startup
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
-        view.allowsBackForwardNavigationGestures = true
+        view.allowsBackForwardNavigationGestures = false
+        let backGesture = UIScreenEdgePanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.swipeBack(_:)))
+        backGesture.edges = .left
+        backGesture.delegate = context.coordinator
+        view.scrollView.panGestureRecognizer.require(toFail: backGesture)
+        view.addGestureRecognizer(backGesture)
         view.isOpaque = true
         view.underPageBackgroundColor = UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
         view.backgroundColor = UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
@@ -90,8 +95,22 @@ struct Browser: UIViewRepresentable {
 
     func updateUIView(_ view: WKWebView, context: Context) {}
 
-    class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let gesture = gestureRecognizer as? UIScreenEdgePanGestureRecognizer else { return true }
+            let speed = gesture.velocity(in: gesture.view)
+            return speed.x > 0 && abs(speed.x) > abs(speed.y)
+        }
         weak var startup: StartupState?
+        @objc func swipeBack(_ gesture: UIScreenEdgePanGestureRecognizer) {
+            guard gesture.state == .ended, let view = startup?.webView else { return }
+            let movement = gesture.translation(in: view)
+            let speed = gesture.velocity(in: view)
+            guard movement.x > 60 || (movement.x > 20 && speed.x > 250),
+                  movement.x > abs(movement.y),
+                  view.url?.host == "sfvga-cabe6-merged-preview.web.app" else { return }
+            view.evaluateJavaScript("window.dispatchEvent(new Event('sfvga-back'))", completionHandler: nil)
+        }
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
             startup?.loading = false
             startup?.failed = false
