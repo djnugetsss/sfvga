@@ -6,31 +6,39 @@ const RETURN_APP_KEY = 'sfvga_return_app';
 const EMBEDDED_KEY = 'sfvga_embedded_in_app';
 const DEFAULT_RETURN = 'sfvga-combined://admin-closed';
 export const ADMIN_CLOSED_MESSAGE = 'sfvga-admin-closed';
+let embeddedInThisDocument = false;
 
 export function captureAdminReturnFromQuery(): void {
   if (typeof window === 'undefined') return;
   const params = new URLSearchParams(window.location.search);
   if (params.get('from') === 'app') {
-    sessionStorage.setItem(EMBEDDED_KEY, '1');
+    embeddedInThisDocument = true;
+    try { sessionStorage.setItem(EMBEDDED_KEY, '1'); } catch { /* WebKit may block third-party storage. */ }
     const returnApp = params.get('returnApp')?.trim() || DEFAULT_RETURN;
-    sessionStorage.setItem(RETURN_APP_KEY, returnApp);
+    try { sessionStorage.setItem(RETURN_APP_KEY, returnApp); } catch { /* Transport can still close the embed. */ }
   }
 }
 
 export function isEmbeddedInMemberApp(): boolean {
   if (typeof window === 'undefined') return false;
-  return sessionStorage.getItem(EMBEDDED_KEY) === '1' || !!sessionStorage.getItem(RETURN_APP_KEY);
+  const native = (window as Window & { ReactNativeWebView?: unknown }).ReactNativeWebView;
+  if (embeddedInThisDocument || native || window.parent !== window) return true;
+  try { return sessionStorage.getItem(EMBEDDED_KEY) === '1' || !!sessionStorage.getItem(RETURN_APP_KEY); }
+  catch { return false; }
 }
 
 export function getAdminReturnAppUrl(): string | null {
   if (typeof window === 'undefined') return null;
-  return sessionStorage.getItem(RETURN_APP_KEY);
+  try { return sessionStorage.getItem(RETURN_APP_KEY); } catch { return null; }
 }
 
 export function clearAdminReturnAppUrl(): void {
   if (typeof window === 'undefined') return;
-  sessionStorage.removeItem(RETURN_APP_KEY);
-  sessionStorage.removeItem(EMBEDDED_KEY);
+  embeddedInThisDocument = false;
+  try {
+    sessionStorage.removeItem(RETURN_APP_KEY);
+    sessionStorage.removeItem(EMBEDDED_KEY);
+  } catch { /* No stored context to clear. */ }
 }
 
 /**
@@ -41,7 +49,8 @@ export function notifyMemberAppClosed(): boolean {
   if (!isEmbeddedInMemberApp()) return false;
 
   const returnApp = getAdminReturnAppUrl() || DEFAULT_RETURN;
-  clearAdminReturnAppUrl();
+  // Keep embed context until this document closes. Auth listeners may request
+  // closure again before the parent removes the frame; that must never reopen /session.
 
   const payload = { type: ADMIN_CLOSED_MESSAGE };
 

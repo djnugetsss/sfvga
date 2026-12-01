@@ -28,6 +28,7 @@ export default function AdminDashboardScreen() {
   const sessionUrl = useMemo(() => getAdminSessionUrl(), []);
   const adminOrigin = useMemo(() => getAdminOrigin(), []);
   const webViewRef = useRef<WebViewHandle>(null);
+  const sessionFinished = useRef(false);
   const [customToken, setCustomToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -122,9 +123,9 @@ export default function AdminDashboardScreen() {
               setLoading(false);
               setLoadError('Admin access could not be verified. Return to Home and try again.');
             }
-            if (isAdminOpenedPayload(data)) setLoading(false);
-            if (isAdminClosedPayload(data)) returnToMemberHome();
-            if (customToken && isAdminReadyPayload(data)) {
+            if (isAdminOpenedPayload(data)) { sessionFinished.current = true; setLoading(false); }
+            if (isAdminClosedPayload(data)) { sessionFinished.current = true; returnToMemberHome(); return; }
+            if (!sessionFinished.current && customToken && isAdminReadyPayload(data)) {
               webViewRef.current?.postMessage(JSON.stringify({ type: ADMIN_SESSION, customToken }));
             }
           }}
