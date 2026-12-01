@@ -20,10 +20,10 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
 }));
 jest.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
+  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries, getQueryData: () => undefined }),
 }));
 jest.mock('@/providers/AuthProvider', () => ({
-  useAuthContext: () => ({ userProfile: { displayName: 'Test Member' } }),
+  useAuthContext: () => ({ userProfile: { displayName: 'Test Member' }, firebaseUser: { uid: 'member-1' } }),
 }));
 jest.mock('@/hooks/useEvent', () => ({
   useEvent: () => ({ isLoading: false, data: mockEvent }),
@@ -39,11 +39,12 @@ jest.mock('@/services/functionsClient', () => ({
   functionsClient: { registrations: { create: jest.fn() } },
 }));
 jest.mock('@/components/events/RegistrationStatus', () => ({
-  RegistrationStatus: ({ onSubmitted }: { onSubmitted: () => void }) => {
+  RegistrationStatus: ({ onSubmitted, registration }: { onSubmitted: () => void; registration: { totalAmount: number } }) => {
     const { Pressable, Text } = require('react-native');
     return (
       <Pressable onPress={onSubmitted} accessibilityRole="button">
         <Text>Registration status screen</Text>
+        <Text>Registration total {registration.totalAmount}</Text>
       </Pressable>
     );
   },
@@ -137,4 +138,14 @@ it('keeps the paid checkmark visible when the registration listener refreshes', 
   expect(screen.getByLabelText('Registration successful')).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'View registration status' }));
   expect(screen.getByText('Registration status screen')).toBeTruthy();
+});
+
+it('opens the saved payment step immediately using the server total, without launching a bank link', async () => {
+  mockEvent = { ...mockEvent, pricing: { member: 10, guest: 10 } };
+  mockRegistrations = [];
+  jest.mocked(functionsClient.registrations.create).mockResolvedValue({ registrationId: 'paid-new', paymentStatus: 'unpaid', totalAmount: 12 });
+  const screen = render(<ThemeProvider><RegistrationScreen /></ThemeProvider>);
+  await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Continue to payment' })); });
+  expect(screen.getByText('Registration status screen')).toBeTruthy();
+  expect(screen.getByText('Registration total 12')).toBeTruthy();
 });

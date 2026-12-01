@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import type { Event } from '@sfvga/shared-types';
+import { shareSubscription } from '@/utils/sharedSubscription';
 import { getFirestoreDb } from '@/services/firebase';
 
 /**
@@ -14,7 +15,7 @@ export function useEvent(eventId: string | undefined) {
   useEffect(() => {
     if (!eventId) return;
     const db = getFirestoreDb();
-    const unsub = onSnapshot(
+    return shareSubscription(queryClient, `event:${eventId}`, () => onSnapshot(
       doc(db, 'events', eventId),
       (snapshot) =>
         queryClient.setQueryData<Event | null>(['event', eventId], () =>
@@ -23,13 +24,16 @@ export function useEvent(eventId: string | undefined) {
       () => {
         /* keep last cached data on listener error */
       },
-    );
-    return unsub;
+    ));
   }, [eventId, queryClient]);
 
   return useQuery<Event | null>({
     queryKey: ['event', eventId],
     enabled: !!eventId,
+    initialData: () => (queryClient.getQueryData<Event[]>(['events', 'upcoming']) ?? [])
+      .concat(queryClient.getQueryData<Event[]>(['events', 'past']) ?? []).find(event => event.id === eventId),
+    initialDataUpdatedAt: () => Math.max(queryClient.getQueryState(['events', 'upcoming'])?.dataUpdatedAt ?? 0,
+      queryClient.getQueryState(['events', 'past'])?.dataUpdatedAt ?? 0),
     staleTime: 60_000,
     refetchOnWindowFocus: false,
     queryFn: async () => {

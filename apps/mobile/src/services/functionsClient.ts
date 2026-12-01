@@ -1,7 +1,7 @@
 import { httpsCallable, type HttpsCallable } from 'firebase/functions';
 import type { RegistrationCreateInput, TicketValidateInput } from '@sfvga/shared-validation';
 import type { AdminAccessSummary, PaymentStatus } from '@sfvga/shared-types';
-import { getFirebaseAuth, getFirebaseFunctions } from './firebase';
+import { getFirebaseFunctions } from './firebase';
 
 export interface RegistrationCreateResult {
   registrationId: string;
@@ -49,19 +49,13 @@ function getCallable<TRequest, TResponse>(name: CallableName): HttpsCallable<TRe
   return httpsCallable<TRequest, TResponse>(getFirebaseFunctions(), name);
 }
 
-async function refreshCurrentUserToken(): Promise<void> {
-  const currentUser = getFirebaseAuth().currentUser;
-  if (currentUser) await currentUser.getIdToken(true);
-}
-
 export const functionsClient = {
   call: <TRequest, TResponse>(name: CallableName, data: TRequest) =>
     getCallable<TRequest, TResponse>(name)(data),
 
   auth: {
     getAdminAccess: async (): Promise<AdminAccessSummary> => {
-      // Role and permission changes must apply without requiring sign-out.
-      await refreshCurrentUserToken();
+      // The server checks current Auth claims and role records, independent of cached token claims.
       const result = await getCallable<Record<string, never>, AdminAccessSummary>(
         'auth_getAdminAccess',
       )({});
@@ -71,7 +65,6 @@ export const functionsClient = {
       customToken: string;
       access: AdminAccessSummary;
     }> => {
-      await refreshCurrentUserToken();
       const result = await getCallable<
         Record<string, never>,
         { customToken: string; access: AdminAccessSummary }

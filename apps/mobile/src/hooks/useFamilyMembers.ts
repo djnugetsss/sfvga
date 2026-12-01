@@ -3,11 +3,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, getDocs, onSnapshot } from 'firebase/firestore';
 import type { FamilyMember } from '@sfvga/shared-types';
 import { getFirestoreDb } from '@/services/firebase';
+import { shareSubscription } from '@/utils/sharedSubscription';
 import { useAuthContext } from '@/providers/AuthProvider';
 
 /**
  * The current member's family members (users/{uid}/familyMembers subcollection,
- * tech design §3). Real-time via an onSnapshot listener that invalidates the cache.
+ * tech design §3). Real-time snapshots update the shared cache directly.
  */
 export function useFamilyMembers() {
   const { firebaseUser } = useAuthContext();
@@ -17,14 +18,18 @@ export function useFamilyMembers() {
   useEffect(() => {
     if (!uid) return;
     const db = getFirestoreDb();
-    const unsub = onSnapshot(
+    return shareSubscription(queryClient, `family:${uid}`, () => onSnapshot(
       collection(db, 'users', uid, 'familyMembers'),
-      () => queryClient.invalidateQueries({ queryKey: ['familyMembers', uid] }),
+      (snapshot) => {
+        if (snapshot.empty && snapshot.metadata.fromCache) return;
+        queryClient.setQueryData(['familyMembers', uid], snapshot.docs
+          .map(d => ({ ...(d.data() as FamilyMember), id: d.id }))
+          .sort((a, b) => a.name.localeCompare(b.name)));
+      },
       () => {
         /* keep last cached data on listener error */
       },
-    );
-    return unsub;
+    ));
   }, [uid, queryClient]);
 
   return useQuery({

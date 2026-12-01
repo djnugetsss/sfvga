@@ -21,7 +21,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useEvent } from '@/hooks/useEvent';
 import { useFamilyMembers } from '@/hooks/useFamilyMembers';
-import { useMyRegistrations } from '@/hooks/useMyRegistrations';
+import { useMyRegistrations, type MyRegistration } from '@/hooks/useMyRegistrations';
 import { FamilyMemberPicker } from '@/components/forms/FamilyMemberPicker';
 import { PriceBreakdown } from '@/components/events/PriceBreakdown';
 import { Input } from '@/components/ui/Input';
@@ -41,12 +41,8 @@ import { MotionPressable } from '@/components/ui/MotionPressable';
 import { RegistrationStatus } from '@/components/events/RegistrationStatus';
 import { RegistrationConfirmation } from '@/components/events/RegistrationConfirmation';
 import { useClock } from '@/hooks/useClock';
-import {
-  closePaymentTab,
-  openPaymentLinkAfterSave,
-  paymentActionOpen,
-  reservePaymentTab,
-} from '@/utils/payment';
+import { paymentActionOpen } from '@/utils/payment';
+import { SFVGA_ZELLE_EMAIL } from '@/utils/zelle';
 
 type RegistrationNav = CompositeNavigationProp<
   NativeStackNavigationProp<EventStackParamList, 'Registration'>,
@@ -76,10 +72,10 @@ export default function RegistrationScreen() {
   const now = useClock();
   const queryClient = useQueryClient();
 
-  const { userProfile } = useAuthContext();
+  const { userProfile, firebaseUser } = useAuthContext();
   const { data: event, isLoading: eventLoading } = useEvent(eventId);
   const { data: familyMembers = [], isLoading: familyLoading } = useFamilyMembers();
-  const { data: myRegistrations = [], isLoading: registrationsLoading } = useMyRegistrations();
+  const { data: myRegistrations = [], isLoading: registrationsLoading } = useMyRegistrations(eventId);
 
   const [selfSelected, setSelfSelected] = useState(true);
   const [selectedFamilyIds, setSelectedFamilyIds] = useState<string[]>([]);
@@ -95,10 +91,13 @@ export default function RegistrationScreen() {
     'unpaid' | 'paid' | 'free' | null
   >(null);
 
+  const [savedRegistration, setSavedRegistration] = useState<MyRegistration | null>(null);
+  const submittingRef = useRef(false);
   const initializedRef = useRef(false);
   const agesSeededRef = useRef(false);
   const dataReady = !eventLoading && !familyLoading && !registrationsLoading;
-  const existingForEvent = myRegistrations.find((r) => r.eventId === eventId);
+  const existingForEvent = myRegistrations.find((r) => r.eventId === eventId)
+    ?? (savedRegistration?.eventId === eventId ? savedRegistration : undefined);
   const stuckUnpaid = existingForEvent?.paymentStatus === 'unpaid';
   const selfName = userProfile?.displayName?.trim() || 'You';
 
@@ -112,7 +111,10 @@ export default function RegistrationScreen() {
     if (initializedRef.current || !dataReady) return;
     initializedRef.current = true;
 
-    const lastReg = [...myRegistrations].sort(
+    const previousRegistrations = firebaseUser
+      ? queryClient.getQueryData<MyRegistration[]>(['myRegistrations', firebaseUser.uid, 'all']) ?? myRegistrations
+      : myRegistrations;
+    const lastReg = [...previousRegistrations].sort(
       (a, b) => (toDate(b.createdAt)?.getTime() ?? 0) - (toDate(a.createdAt)?.getTime() ?? 0),
     )[0];
     if (!lastReg) return;
@@ -123,7 +125,7 @@ export default function RegistrationScreen() {
         .map((a) => a.familyMemberId)
         .filter((id) => id !== 'self' && familyMembers.some((m) => m.id === id)),
     );
-  }, [dataReady, myRegistrations, familyMembers]);
+  }, [dataReady, myRegistrations, familyMembers, firebaseUser, queryClient]);
 
   // Prefill ages from family profiles once (and keep guest ages in guest objects).
   useEffect(() => {
@@ -243,12 +245,12 @@ export default function RegistrationScreen() {
     hasChildRule && attendees.some((a) => a.ageYears == null || Number.isNaN(a.ageYears));
 
   const handleSubmit = async () => {
-    if ((!stuckUnpaid && attendees.length === 0) || submitting) return;
+    if ((!stuckUnpaid && attendees.length === 0) || submittingRef.current) return;
     if (!stuckUnpaid && hasChildRule && childRuleNeedsAges) {
       setErrorMessage('Enter an age for each person so child pricing can be applied correctly.');
       return;
     }
-    const paymentTab = total > 0 && event?.paymentUrl ? reservePaymentTab() : null;
+    submittingRef.current = true;
     setSubmitting(true);
     setErrorMessage(null);
     try {
@@ -267,21 +269,25 @@ export default function RegistrationScreen() {
               ]),
       });
 
-      // Keep the saved registration syncing, but do not delay opening payment or
-      // showing the confirmation while unrelated ticket queries refetch.
+      // Display only server-confirmed amounts, without waiting for a separate listener round trip.
+      if (result.paymentStatus === 'unpaid' && !result.resumePayment && firebaseUser) {
+        setSavedRegistration({ id: result.registrationId, eventId, userId: firebaseUser.uid,
+          workflowVersion: 1, signupStatus: 'started', reviewStatus: 'pending', reviewRevision: 0,
+          attendees, paymentStatus: result.paymentStatus, totalAmount: result.totalAmount,
+          createdAt: { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 } });
+      }
+      // Keep related screens fresh in the background; no extra read blocks this screen.
       void queryClient.invalidateQueries({ queryKey: ['myRegistrations'] });
       void queryClient.invalidateQueries({ queryKey: ['myTickets'] });
       if (result.paymentStatus === 'unpaid') {
-        if (event?.paymentUrl) await openPaymentLinkAfterSave(event.paymentUrl, paymentTab);
         return;
       }
-      closePaymentTab(paymentTab);
       setConfirmedPaymentStatus(result.paymentStatus);
       setConfirmed(true);
     } catch (error) {
-      closePaymentTab(paymentTab);
       setErrorMessage(getErrorMessage(error));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -586,7 +592,7 @@ export default function RegistrationScreen() {
             </Text>
             <View style={{ flexDirection: 'row', gap: spacing.compact }}>
               <Text style={[typography.label, { color: colors.brand, width: 24 }]}>1.</Text>
-              <Text style={[typography.bodyMedium, { color: colors.textPrimary, flex: 1 }]}>Continue below to save your attendees and open the payment page for ${total.toFixed(2)}.</Text>
+              <Text style={[typography.bodyMedium, { color: colors.textPrimary, flex: 1 }]}>Continue below to save your attendees. Then pay ${total.toFixed(2)} with Zelle to {SFVGA_ZELLE_EMAIL} in your bank’s app.</Text>
             </View>
             <View style={{ flexDirection: 'row', gap: spacing.compact }}>
               <Text style={[typography.label, { color: colors.brand, width: 24 }]}>2.</Text>
@@ -631,7 +637,7 @@ export default function RegistrationScreen() {
                   ? 'Continue to payment'
                   : 'Complete registration'
             }
-            icon={total > 0 ? 'open-outline' : 'checkmark-circle-outline'}
+            icon={total > 0 ? 'arrow-forward' : 'checkmark-circle-outline'}
             onPress={handleSubmit}
             loading={submitting}
             disabled={!paymentActionOpen(event, now) || (attendees.length === 0 && !stuckUnpaid)}

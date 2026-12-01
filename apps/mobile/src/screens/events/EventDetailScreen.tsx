@@ -87,7 +87,7 @@ export default function EventDetailScreen() {
   const [albumConfirmOpen, setAlbumConfirmOpen] = useState(false);
 
   const { data: event, isLoading, isError, refetch } = useEvent(eventId);
-  const { data: registrations } = useMyRegistrations();
+  const { data: registrations } = useMyRegistrations(eventId);
   const announcementsQuery = useAnnouncements();
 
   const start = toDate(event?.startAt);
@@ -144,7 +144,7 @@ export default function EventDetailScreen() {
     }
     if (!paymentActionOpen(event, now)) return null;
     return {
-      title: event.paymentUrl ? 'Register and pay' : 'Register',
+      title: 'Register',
       action: () => navigation.navigate('Registration', { eventId }),
     };
   }, [

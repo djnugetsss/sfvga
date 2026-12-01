@@ -51,11 +51,13 @@ describe('saved payment signup screen', () => {
     jest.clearAllMocks();
   });
   afterEach(() => jest.useRealTimers());
-  it('resumes saved attendees, requires payer name, and provides the payment fallback', async () => {
+  it('resumes saved attendees, shows the saved Zelle total, and requires payer name', async () => {
     const screen = render(wrap(reg));
     expect(screen.getByText(/Test Member/)).toBeTruthy();
     expect(screen.getByText('One more step after payment')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open payment link' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open payment link' })).toBeNull();
+    expect(screen.getByText('sfvgabod@gmail.com')).toBeTruthy();
+    expect(screen.getByText('Pay $25.00 with Zelle')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'I’ve paid — finish registration' }));
     expect(functionsClient.call).not.toHaveBeenCalled();
     fireEvent.changeText(screen.getByLabelText('Payer’s name'), 'Test Payer');

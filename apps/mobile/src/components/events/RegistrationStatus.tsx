@@ -9,12 +9,12 @@ import Button from '@/components/ui/Button';
 import { functionsClient } from '@/services/functionsClient';
 import {
   formatPacificDate,
-  openPaymentLink,
   paymentActionOpen,
   paymentDeadline,
   paymentRequestId,
 } from '@/utils/payment';
 import { toDate } from '@/utils/dateFormat';
+import { ZellePaymentInstructions } from './ZellePaymentInstructions';
 import { RegistrationConfirmation } from './RegistrationConfirmation';
 
 export function RegistrationStatus({
@@ -53,7 +53,10 @@ export function RegistrationStatus({
   }, [initialError]);
   const [busy, setBusy] = useState(false);
   const requestId = useRef(paymentRequestId());
+  const submittingRef = useRef(false);
   async function finish() {
+    if (submittingRef.current || !payerName.trim()) return;
+    submittingRef.current = true;
     setBusy(true);
     setError('');
     try {
@@ -77,6 +80,7 @@ export function RegistrationStatus({
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not submit. Please retry.');
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   }
@@ -163,22 +167,10 @@ export function RegistrationStatus({
             )}
             .
           </Text>
-          <Text style={[typography.bodyMedium, { color: colors.textSecondary }]}>
-            If the payment page doesn’t open, use Open payment link below. Before the registration
-            deadline, the link is also in the event description. Return here to finish your
-            registration or request another review.
-          </Text>
-          {event.paymentUrl ? (
-            <Button
-              title="Open payment link"
-              onPress={() =>
-                void openPaymentLink(event.paymentUrl!).catch((e: Error) => setError(e.message))
-              }
-            />
-          ) : null}
+          <ZellePaymentInstructions amount={reg.totalAmount} completionLabel={submitted ? 'I’ve updated my payment — request review' : undefined} />
           <View style={{ gap: spacing.sm }}>
             <Text style={[typography.headingMedium, { color: colors.textPrimary }]}>
-              Back from payment?
+              After sending payment
             </Text>
             <Text style={[typography.bodyMedium, { color: colors.textSecondary }]}>
               Enter the name used for payment so our team can match it to your registration.

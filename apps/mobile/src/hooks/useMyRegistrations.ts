@@ -13,6 +13,7 @@ import {
 } from 'firebase/firestore';
 import type { Registration } from '@sfvga/shared-types';
 import { getFirestoreDb } from '@/services/firebase';
+import { shareSubscription } from '@/utils/sharedSubscription';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { fetchExistingEventIdSet, filterByExistingEvents } from '@/utils/existingEvents';
 
@@ -49,9 +50,13 @@ function eventIdFromRegistrationPath(path: string): string {
  * Preferred path: collection-group query (needs registrations.userId COLLECTION_GROUP index).
  * Fallback: scan events and query each registrations subcollection (works without that index).
  */
-async function fetchMyRegistrations(uid: string, eventId?: string): Promise<MyRegistration[]> {
+export async function fetchMyRegistrations(uid: string, eventId?: string): Promise<MyRegistration[]> {
   const db = getFirestoreDb();
   const constraints: QueryConstraint[] = [where('userId', '==', uid)];
+  if (eventId) {
+    const snap = await getDocs(query(collection(db, 'events', eventId, 'registrations'), ...constraints));
+    return snap.docs.map(d => ({ ...(d.data() as Registration), id: d.id, eventId }));
+  }
 
   try {
     const snap = await getDocs(query(collectionGroup(db, 'registrations'), ...constraints));
@@ -102,7 +107,7 @@ async function fetchMyRegistrations(uid: string, eventId?: string): Promise<MyRe
 /**
  * The current member's registrations across all events (collection-group query on
  * registrations where userId == uid, per tech design §3). Optionally filtered to a single
- * event. Real-time via an onSnapshot listener that invalidates the cache.
+ * event. Shared real-time listeners update the cache directly.
  */
 export function useMyRegistrations(eventId?: string) {
   const { firebaseUser } = useAuthContext();
@@ -111,24 +116,29 @@ export function useMyRegistrations(eventId?: string) {
 
   useEffect(() => {
     if (!uid) return;
-    const db = getFirestoreDb();
-    const registrationsQuery = query(
-      collectionGroup(db, 'registrations'),
-      where('userId', '==', uid),
-    );
-    const unsub = onSnapshot(
-      registrationsQuery,
-      () => queryClient.invalidateQueries({ queryKey: ['myRegistrations', uid] }),
-      (error) => {
-        // If the collection-group listener fails (missing index), still allow poll/refetch
-        // via the queryFn fallback — don't leave the cache permanently stale.
-        if (isMissingIndexError(error)) {
-          queryClient.invalidateQueries({ queryKey: ['myRegistrations', uid] });
-        }
-      },
-    );
-    return unsub;
-  }, [uid, queryClient]);
+    return shareSubscription(queryClient, `registrations:${uid}:${eventId ?? 'all'}`, () => {
+      const db = getFirestoreDb();
+      const registrationsQuery = query(
+        eventId ? collection(db, 'events', eventId, 'registrations') : collectionGroup(db, 'registrations'),
+        where('userId', '==', uid),
+      );
+      let generation = 0;
+      let active = true;
+      const stop = onSnapshot(registrationsQuery, snapshot => {
+        if (snapshot.empty && snapshot.metadata.fromCache) return;
+        const current = ++generation;
+        const rows = snapshot.docs.map(d => ({ ...(d.data() as Registration), id: d.id,
+          eventId: eventId || eventIdFromRegistrationPath(d.ref.path) }));
+        if (eventId) queryClient.setQueryData(['myRegistrations', uid, eventId], rows);
+        else void fetchExistingEventIdSet(rows.map(row => row.eventId)).then(ids => {
+          if (active && generation === current) queryClient.setQueryData(['myRegistrations', uid, 'all'], filterByExistingEvents(rows, ids));
+        }).catch(() => { /* Retain the last verified data during network failures. */ });
+      }, error => {
+        if (isMissingIndexError(error)) void queryClient.invalidateQueries({ queryKey: ['myRegistrations', uid] });
+      });
+      return () => { active = false; stop(); };
+    });
+  }, [uid, eventId, queryClient]);
 
   return useQuery({
     queryKey: ['myRegistrations', uid, eventId ?? 'all'],
