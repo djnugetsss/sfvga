@@ -6,8 +6,7 @@ import { useAuthContext } from '@/providers/AuthProvider';
 import { AuthStack, type AuthStackParamList } from './AuthStack';
 import { MainTabs, type MainTabParamList } from './MainTabs';
 import { linking } from './linking';
-import { StartupHomeSkeleton } from '@/components/ui/StartupHomeSkeleton';
-import { useDelayedSkeleton } from '@/hooks/useDelayedSkeleton';
+import { LaunchScreen } from '@/components/ui/LaunchScreen';
 import AdminDashboardScreen from '@/screens/admin/AdminDashboardScreen';
 import ScannerScreen from '@/screens/scanner/ScannerScreen';
 import AlbumListScreen from '@/screens/gallery/AlbumListScreen';
@@ -41,18 +40,8 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export function RootNavigator() {
   const { isLoading, isProfileLoading, isAuthenticated, userProfile, profileUnavailable, retryProfile } = useAuthContext();
   const { colors } = useTheme();
-  const showStartupSkeleton = useDelayedSkeleton(
-    isLoading || (isAuthenticated && isProfileLoading),
-    450,
-  );
-
   if (isLoading || (isAuthenticated && isProfileLoading)) {
-    // Firebase must resolve the saved sign-in before we know which screen to mimic.
-    // Keep the splash color until then rather than showing the wrong layout.
-    if (isLoading || !showStartupSkeleton) {
-      return <View style={{ flex: 1, backgroundColor: colors.background }} />;
-    }
-    return <StartupHomeSkeleton />;
+    return <LaunchScreen />;
   }
 
   if (isAuthenticated && profileUnavailable) {
