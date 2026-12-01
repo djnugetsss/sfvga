@@ -270,7 +270,7 @@ export function RoleListEditor() {
           onRetry={() => void rolesQuery.refetch()}
         />
       ) : null}
-      <PageHeader title="Organization roles" actions={<Button onClick={() => setEditing('new')}>Create role</Button>} />
+      <PageHeader title="Organization roles" actions={<Button onClick={() => setEditing('new')} aria-label="Create role">New</Button>} />
       <div className="mb-5 flex flex-wrap gap-3">
         {activeRoles.length === 0 ? (
           <Button

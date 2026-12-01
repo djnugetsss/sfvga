@@ -66,3 +66,20 @@ it('hides a dismissed notification and saves the choice on this device', async (
     JSON.stringify(['notice:payment-1']),
   );
 });
+
+it('keeps mark-all-read when the initial device-storage read finishes later', async () => {
+  let resolveStored!: (value: string | null) => void;
+  (AsyncStorage.getItem as jest.Mock).mockImplementationOnce(() =>
+    new Promise(resolve => { resolveStored = resolve; }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const screen = renderHook(() => useNotifications(), { wrapper });
+  await waitFor(() => expect(screen.result.current.unreadCount).toBe(1));
+  act(() => screen.result.current.markAllRead());
+  await waitFor(() => expect(screen.result.current.unreadCount).toBe(0));
+  await act(async () => { resolveStored(null); });
+  await waitFor(() => expect(screen.result.current.unreadCount).toBe(0));
+  client.clear();
+});

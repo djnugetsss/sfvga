@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Timestamp,
   collection,
   doc,
   getDocs,
@@ -9,7 +10,6 @@ import {
   serverTimestamp,
   updateDoc,
   where,
-  writeBatch,
 } from 'firebase/firestore';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AdminRegistrationNotification } from '@sfvga/shared-types';
@@ -111,15 +111,21 @@ export function useAdminNotifications() {
     if (!uid) return;
     const allowed = new Set(items.map((item) => item.id));
     const safeIds = ids.filter((id) => allowed.has(id));
-    // Small batches stay within rules lookup limits for managers spanning several events.
-    for (let index = 0; index < safeIds.length; index += 5) {
-      const batch = writeBatch(getFirestoreDb());
-      safeIds.slice(index, index + 5).forEach((id) =>
-        batch.update(doc(getFirestoreDb(), 'users', uid, 'adminNotifications', id), {
-          readAt: serverTimestamp(),
-        }),
-      );
-      await batch.commit();
+    await client.cancelQueries({ queryKey: key });
+    const previous = client.getQueryData<AdminRegistrationNotification[]>(key);
+    const readAt = Timestamp.now();
+    client.setQueryData<AdminRegistrationNotification[]>(key, data =>
+      data?.map(item => safeIds.includes(item.id) ? { ...item, readAt } as AdminRegistrationNotification : item));
+    try {
+      // Each write gets its own rules budget, including event-scoped manager lookups.
+      await Promise.all(safeIds.map(id => updateDoc(
+        doc(getFirestoreDb(), 'users', uid, 'adminNotifications', id),
+        { readAt: serverTimestamp() },
+      )));
+    } catch (error) {
+      client.setQueryData(key, previous);
+      await client.invalidateQueries({ queryKey: key });
+      throw error;
     }
     await client.invalidateQueries({ queryKey: key });
   }

@@ -147,7 +147,7 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <View style={[styles.overlay, compact ? null : styles.centeredOverlay]}>
+    <View style={[styles.overlay, compact ? { backgroundColor: colors.background } : null, compact ? null : styles.centeredOverlay]}>
       {!compact ? (
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -159,7 +159,7 @@ export default function NotificationsScreen() {
         style={[
           styles.panel,
           compact ? styles.mobilePanel : styles.desktopPanel,
-          { backgroundColor: colors.surface, borderColor: colors.border },
+          { backgroundColor: colors.background, borderColor: colors.border },
           compact ? null : { maxHeight: height * 0.85 },
         ]}
       >

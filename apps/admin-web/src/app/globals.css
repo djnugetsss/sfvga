@@ -113,3 +113,7 @@ h2 {
   .registration-table td { min-width: 0; white-space: normal; overflow-wrap: anywhere; padding: .4rem 1rem; }
   .registration-table td[data-label]::before { content: attr(data-label); display: block; font-weight: 600; }
 }
+
+/* Keep scroll boundary surfaces consistent with the member app. */
+html, body { background-color: #faf6ef; }
+dialog { background-color: #faf6ef; }

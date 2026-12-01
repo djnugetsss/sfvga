@@ -95,7 +95,7 @@ export function AdminNotifications() {
       <dialog
         ref={dialog}
         aria-labelledby="admin-notifications-title"
-        className="m-0 h-[100dvh] max-h-[100dvh] w-full max-w-none overflow-hidden border border-border bg-surface p-0 text-ink shadow-xl backdrop:bg-black/30 sm:m-auto sm:h-auto sm:max-h-[85dvh] sm:w-[calc(100%_-_2rem)] sm:max-w-xl sm:rounded-2xl"
+        className="m-0 h-[100dvh] max-h-[100dvh] w-full max-w-none overflow-hidden border border-border bg-canvas p-0 text-ink shadow-xl backdrop:bg-black/30 sm:m-auto sm:h-auto sm:max-h-[85dvh] sm:w-[calc(100%_-_2rem)] sm:max-w-xl sm:rounded-2xl"
       >
         <div className="flex h-full max-h-[100dvh] flex-col sm:h-auto sm:max-h-[85dvh]">
           <header className="flex items-start justify-between gap-4 border-b border-border p-5">

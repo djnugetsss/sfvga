@@ -77,4 +77,11 @@ describe('admin notification center', () => {
     await waitFor(() => expect(mockDismiss).toHaveBeenCalledWith('a'));
     expect(mockMarkRead).not.toHaveBeenCalled();
   });
+  it('marks every unread notification when Mark all read is pressed', async () => {
+    render(<AdminNotifications />);
+    fireEvent.click(screen.getByRole('button', { name: 'Admin notifications, 1 unread' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }));
+    await waitFor(() => expect(mockMarkRead).toHaveBeenCalledWith(['a']));
+  });
+
 });

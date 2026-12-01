@@ -45,7 +45,7 @@ export default function AnnouncementsPage() {
             event.permissions.includes('announcements.create'),
           ) ? (
             <Link href="/announcements/new">
-              <Button>New announcement</Button>
+              <Button aria-label="New announcement">New</Button>
             </Link>
           ) : null
         }

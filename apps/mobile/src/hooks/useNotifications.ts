@@ -41,7 +41,10 @@ export function useNotifications() {
   const readQuery = useQuery<string[]>({
     queryKey: readQueryKey,
     enabled: Boolean(uid),
-    queryFn: () => (uid ? storedIds(readStorageKey(uid)) : Promise.resolve([])),
+    queryFn: async () => {
+      const saved = uid ? await storedIds(readStorageKey(uid)) : [];
+      return [...new Set([...saved, ...(queryClient.getQueryData<string[]>(readQueryKey) ?? [])])];
+    },
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,
