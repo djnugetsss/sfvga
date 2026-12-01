@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, StyleSheet, SafeAreaView } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebView as WebViewHandle } from 'react-native-webview';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '@/providers/ThemeProvider';
 import type { RootStackParamList } from '@/navigation/RootNavigator';
@@ -25,7 +25,8 @@ import {
 export default function AdminDashboardScreen() {
   const { colors, typography, spacing } = useTheme();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const sessionUrl = useMemo(() => getAdminSessionUrl(), []);
+  const route = useRoute<RouteProp<RootStackParamList, 'AdminDashboard'>>();
+  const sessionUrl = useMemo(() => getAdminSessionUrl(route.params?.target), [route.params?.target]);
   const adminOrigin = useMemo(() => getAdminOrigin(), []);
   const webViewRef = useRef<WebViewHandle>(null);
   const sessionFinished = useRef(false);
@@ -50,14 +51,19 @@ export default function AdminDashboardScreen() {
   }, [navigation]);
 
   useEffect(() => {
+    let active = true;
+    sessionFinished.current = false;
+    setCustomToken(null); setLoading(true); setLoadError(null);
     functionsClient.auth
       .createAdminSession()
-      .then((result) => setCustomToken(result.customToken))
+      .then((result) => { if (active) setCustomToken(result.customToken); })
       .catch(() => {
+        if (!active) return;
         setLoading(false);
         setLoadError('Your account does not currently have admin access.');
       });
-  }, []);
+    return () => { active = false; };
+  }, [sessionUrl]);
 
   useEffect(() => {
     if (!loading) return;

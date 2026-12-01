@@ -9,7 +9,7 @@ import { resolveAdminAccess, hasPermission } from '../shared/adminAccess';
 /** FCM rejects a data payload containing undefined or other non-string values. */
 export function notificationPushData(notice: Record<string, unknown>): Record<string, string> {
   const data: Record<string, string> = {};
-  for (const key of ['type', 'eventId', 'registrationId']) {
+  for (const key of ['type', 'eventId', 'registrationId', 'announcementId']) {
     if (typeof notice[key] === 'string') data[key] = notice[key];
   }
   return data;
@@ -65,6 +65,7 @@ async function deliver(ref: DocumentReference) {
       return;
     }
   }
+  if (user.get('notificationPrefs')?.pushEnabled === false) { await ref.update({ deliveryStatus: 'suppressed', leaseUntil: Timestamp.fromMillis(0) }); return; }
   const tokens = [...(user.get('expoPushTokens') ?? []), ...(user.get('fcmTokens') ?? [])];
   const sent = tokens.length
     ? await sendPushToTokens(tokens, {

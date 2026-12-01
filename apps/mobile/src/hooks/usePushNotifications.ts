@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { notificationTarget } from '@/utils/notificationTarget';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { notificationService } from '@/services/notificationService';
 import { paymentTestMode } from '@/services/firebase';
@@ -36,21 +37,7 @@ export function usePushNotifications() {
 
     const openNotification = (response: Notifications.NotificationResponse) => {
       const data = response.notification.request.content.data;
-      const eventId = typeof data.eventId === 'string' ? data.eventId : undefined;
-      const type = typeof data.type === 'string' ? data.type : undefined;
-      if (type === 'registration_confirmed' && eventId) {
-        void Linking.openURL(`sfvga-combined://tickets?focusEventId=${encodeURIComponent(eventId)}`);
-      } else if (type === 'admin_registration_message' || type === 'admin_registration_attention') {
-        void Linking.openURL('sfvga-combined://admin');
-      } else if (type === 'registration_message' && eventId) {
-        void Linking.openURL(`sfvga-combined://messages?eventId=${encodeURIComponent(eventId)}`);
-      } else if (type === 'payment' && eventId) {
-        void Linking.openURL(`sfvga-combined://events/${encodeURIComponent(eventId)}/register`);
-      } else if (eventId) {
-        void Linking.openURL(`sfvga-combined://events/${encodeURIComponent(eventId)}`);
-      } else {
-        void Linking.openURL('sfvga-combined://notifications');
-      }
+      void Linking.openURL(`sfvga-combined:/${notificationTarget(data as Record<string, string>)}`);
     };
 
     const responseSubscription =

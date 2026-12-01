@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { notificationTarget } from '@/utils/notificationTarget';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useNotifications } from '@/hooks/useNotifications';
 import { NotificationListItem } from '@/components/notifications/NotificationListItem';
@@ -59,8 +60,10 @@ export default function NotificationsScreen() {
         navigation.navigate('Main', { screen: 'Profile', params: { screen: 'ProfileMain' } });
         return;
       }
+      if (item.type === 'announcement') { navigation.navigate('AnnouncementsList', { eventId: item.eventId, announcementId: item.announcementId ?? item.id.replace(/^announcement:/, '') }); return; }
       if (item.type === 'admin_registration_message') {
-        navigation.navigate('AdminDashboard');
+        const target = notificationTarget({ type: item.type, eventId: item.eventId ?? '', registrationId: item.registrationId ?? '' });
+        navigation.navigate('AdminDashboard', { target: new URLSearchParams(target.split('?')[1]).get('target') ?? undefined });
         return;
       }
       if (item.type === 'registration_confirmed' && item.eventId) {

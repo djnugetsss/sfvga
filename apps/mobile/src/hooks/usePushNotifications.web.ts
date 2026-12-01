@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { getMessaging, onMessage } from 'firebase/messaging';
+import { notificationTarget } from '@/utils/notificationTarget';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { getFirebaseApp, paymentTestMode } from '@/services/firebase';
 import { notificationService } from '@/services/notificationService';
@@ -14,24 +15,19 @@ type WebNotificationConstructor = new (
   options?: { body?: string; icon?: string },
 ) => WebNotificationInstance;
 
-function notificationTarget(data: Record<string, string> | undefined): string {
-  if (data?.type === 'admin_registration_message' || data?.type === 'admin_registration_attention')
-    return '/admin';
-  if (data?.eventId && data.type === 'registration_message')
-    return `/messages?eventId=${encodeURIComponent(data.eventId)}`;
-  if (data?.eventId && data.type === 'payment')
-    return `/events/${encodeURIComponent(data.eventId)}/register`;
-  if (data?.type === 'registration_confirmed' && data.eventId) {
-    return `/tickets?focusEventId=${encodeURIComponent(data.eventId)}`;
-  }
-  if (data?.eventId) return `/events/${encodeURIComponent(data.eventId)}`;
-  return '/notifications';
-}
-
 /** Web Push bootstrap for the installed SFVGA home-screen app. */
 export function usePushNotifications() {
   const { firebaseUser, userProfile } = useAuthContext();
   const uid = firebaseUser?.uid;
+  const pendingNative = useRef<Record<string, string> | null>(null);
+  useEffect(() => {
+    const browser = globalThis as unknown as { addEventListener?: (name: string, fn: (event: { detail?: Record<string, string> }) => void) => void; removeEventListener?: (name: string, fn: (event: { detail?: Record<string, string> }) => void) => void; location?: { assign: (url: string) => void } };
+    const route = (data: Record<string, string>) => { if (!uid) pendingNative.current = data; else browser.location?.assign(notificationTarget(data)); };
+    const receive = (event: { detail?: Record<string, string> }) => { if (event.detail) route(event.detail); };
+    browser.addEventListener?.('sfvga-push-open', receive);
+    if (uid && pendingNative.current) { const data = pendingNative.current; pendingNative.current = null; route(data); }
+    return () => browser.removeEventListener?.('sfvga-push-open', receive);
+  }, [uid]);
   const pushEnabled = userProfile?.notificationPrefs?.pushEnabled !== false;
 
   useEffect(() => {
@@ -73,7 +69,7 @@ export function usePushNotifications() {
         const title = payload.notification?.title ?? 'SFVGA';
         const notification = new NotificationApi(title, {
           body: payload.notification?.body,
-          icon: '/icon.svg',
+          icon: '/app-icon-192.png',
         });
         notification.onclick = () => {
           notification.close();

@@ -40,6 +40,7 @@
         background: #faf6ef;
       }
       * { overscroll-behavior-x: none; }
+      html[data-sfvga-keyboard-open] #root div:has(> [role="tablist"]) { visibility: hidden !important; pointer-events: none; }
       @media (prefers-reduced-motion: reduce) { #sfvga-launch { transition: none !important; } }
     </style>
   </head>

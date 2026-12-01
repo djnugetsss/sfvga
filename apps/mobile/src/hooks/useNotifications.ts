@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useAnnouncements } from '@/hooks/useAnnouncements';
 import { useMyTickets } from '@/hooks/useMyTickets';
-import { buildNotificationFeed, countUnread, type NotificationItem } from '@/utils/notifications';
+import { buildNotificationFeed, sortNotificationFeed, countUnread, type NotificationItem } from '@/utils/notifications';
 import { useMemberNotices } from './useMemberNotices';
 import { toDate, formatNotificationDateTime } from '@/utils/dateFormat';
 
@@ -93,7 +93,7 @@ export function useNotifications() {
 
   const items: NotificationItem[] = useMemo(
     () =>
-      [
+      sortNotificationFeed([
         ...(noticesQuery.data ?? [])
           .filter((notice) => notice.type !== 'admin_registration_message')
           .map((notice): NotificationItem => {
@@ -115,7 +115,7 @@ export function useNotifications() {
           })
           .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0)),
         ...buildNotificationFeed(announcementsQuery.data ?? [], reminderEvents, readIds),
-      ].filter((item) => !dismissedIds.has(item.id)),
+      ].filter((item) => !dismissedIds.has(item.id))),
     [announcementsQuery.data, reminderEvents, readIds, dismissedIds, noticesQuery.data],
   );
 

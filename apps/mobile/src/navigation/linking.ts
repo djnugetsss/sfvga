@@ -48,6 +48,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
         },
       },
       Notifications: 'notifications',
+      AnnouncementsList: 'announcements',
       Scanner: 'scan/:eventId',
       AdminDashboard: 'admin',
     },

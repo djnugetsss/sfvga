@@ -53,7 +53,7 @@ describe('saved payment signup screen', () => {
   it('resumes saved attendees, shows the saved Zelle total, and requires payer name', async () => {
     const screen = render(wrap(reg));
     expect(screen.getByText(/Test Member/)).toBeTruthy();
-    expect(screen.getByText('One more step after payment')).toBeTruthy();
+    expect(screen.queryByText('One more step after payment')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open payment link' })).toBeNull();
     expect(screen.getByText('sfvgabod@gmail.com')).toBeTruthy();
     expect(screen.getByText('Pay $25.00 with Zelle')).toBeTruthy();

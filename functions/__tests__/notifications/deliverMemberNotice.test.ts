@@ -26,3 +26,7 @@ describe('notification push data', () => {
     });
   });
 });
+
+it('includes the exact announcement id in push routing data', () => {
+  expect(notificationPushData({ type: 'announcement', announcementId: 'news', eventId: 'event' })).toEqual({type:'announcement',eventId:'event',announcementId:'news'});
+});

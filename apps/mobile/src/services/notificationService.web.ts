@@ -1,3 +1,4 @@
+import type { GetTokenOptions } from 'firebase/messaging';
 import { deleteToken, getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { arrayRemove, arrayUnion, doc, updateDoc } from 'firebase/firestore';
 import { getFirebaseApp, getFirestoreDb } from '@/services/firebase';
@@ -54,7 +55,8 @@ async function getWebToken(): Promise<string | null> {
   const vapidKey =
     process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY?.trim() || FIREBASE_WEB_PUSH_PUBLIC_KEY;
   try {
-    return await getToken(getMessaging(getFirebaseApp()), { vapidKey });
+    const serviceWorkerRegistration = await (globalThis as unknown as { navigator: { serviceWorker: { register: (url: string) => Promise<GetTokenOptions['serviceWorkerRegistration']> } } }).navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    return await getToken(getMessaging(getFirebaseApp()), { vapidKey, serviceWorkerRegistration });
   } catch {
     return null;
   }

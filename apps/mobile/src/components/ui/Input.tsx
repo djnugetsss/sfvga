@@ -50,8 +50,11 @@ export function Input({ label, error, style, ...props }: InputProps) {
 const styles = StyleSheet.create({
   container: {
     width: '100%',
+    minWidth: 0,
   },
   input: {
+    minWidth: 0,
+    maxWidth: '100%',
     borderWidth: 1,
     borderRadius: 14,
     paddingVertical: 12,

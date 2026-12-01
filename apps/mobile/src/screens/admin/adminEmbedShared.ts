@@ -35,13 +35,13 @@ export function resolveAdminOrigin(
   return configuredBase;
 }
 
-export function getAdminSessionUrl(): string {
+export function getAdminSessionUrl(target?: string): string {
   const configuredBase = (process.env.EXPO_PUBLIC_ADMIN_WEB_URL || PRODUCTION_ADMIN_ORIGIN).replace(
     /\/$/,
     '',
   );
   const base = resolveAdminOrigin(configuredBase, Platform.OS, getRuntimeHostname());
-  return `${base}/session?from=app`;
+  return `${base}/session?from=app${target ? `&target=${encodeURIComponent(target)}` : ''}`;
 }
 
 export function getAdminOrigin(): string {

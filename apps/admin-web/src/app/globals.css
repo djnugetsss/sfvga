@@ -146,3 +146,12 @@ html[data-sfvga-keyboard-open] nav[aria-label="Admin navigation"] {
   visibility: hidden;
   pointer-events: none;
 }
+
+/* WebKit date controls otherwise retain an intrinsic width wider than phone cards. */
+input, select, textarea { min-inline-size: 0; max-inline-size: 100%; font-size: 16px; }
+input[type="datetime-local"], input[type="date"], input[type="time"] {
+  appearance: none; -webkit-appearance: none; box-sizing: border-box;
+  display: block; inline-size: 100%; min-inline-size: 0; max-inline-size: 100%;
+}
+input::-webkit-date-and-time-value { min-width: 0; text-align: left; }
+input::-webkit-datetime-edit { min-width: 0; padding: 0; }

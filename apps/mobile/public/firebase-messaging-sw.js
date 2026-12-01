@@ -1,3 +1,37 @@
+/* Resolve notification taps within this installation’s origin, never a hard-coded old site. */
+function notificationTarget(data) {
+  const type = data?.type, event = data?.eventId ? encodeURIComponent(data.eventId) : undefined;
+  const registration = data?.registrationId ? `#registration-${encodeURIComponent(data.registrationId)}` : '';
+  if (type === 'admin_registration_message' || type === 'admin_registration_attention') {
+    const path = event ? `/events/${event}/${type === 'admin_registration_message' ? 'messages' : 'registrations'}${registration}` : '/dashboard';
+    return `/admin?target=${encodeURIComponent(path)}`;
+  }
+  if (type === 'admin_photo_album_reminder' && event) return `/admin?target=${encodeURIComponent(`/events/${event}`)}`;
+  if (type === 'announcement') {
+    const query = [event ? `eventId=${event}` : '', data?.announcementId ? `announcementId=${encodeURIComponent(data.announcementId)}` : ''].filter(Boolean).join('&');
+    return `/announcements${query ? `?${query}` : ''}`;
+  }
+  if (type === 'registration_confirmed' && event) return `/tickets?focusEventId=${event}`;
+  if (type === 'registration_message' && event) return `/messages?eventId=${event}`;
+  if (type === 'payment' && event) return `/events/${event}/register`;
+  if (type === 'role_assigned' && !event) return '/admin';
+  if (event) return `/events/${event}`;
+  return '/notifications';
+}
+
+self.addEventListener('notificationclick', function (event) {
+  event.stopImmediatePropagation();
+  event.notification.close();
+  var data = event.notification.data?.FCM_MSG?.data || event.notification.data || {};
+  var url = new URL(notificationTarget(data), self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async function (windows) {
+    for (var client of windows) {
+      if (new URL(client.url).origin === self.location.origin) { await client.navigate(url); return client.focus(); }
+    }
+    return self.clients.openWindow(url);
+  }));
+});
+
 /* global firebase */
 // The public Firebase client configuration is generated from environment
 // variables at build time. No project key is stored in this source file.

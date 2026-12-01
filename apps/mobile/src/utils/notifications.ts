@@ -28,6 +28,8 @@ export interface NotificationItem {
   /** Present for reminders and event-scoped announcements so a tap can open the event. */
   eventId?: string;
   eventTitle?: string;
+  announcementId?: string;
+  registrationId?: string;
   read: boolean;
 }
 
@@ -38,9 +40,8 @@ export interface ReminderSource {
 }
 
 /**
- * Build the ordered notification feed. Event reminders for upcoming registered events come
- * first (soonest first, since they are the most time-sensitive), followed by announcements
- * newest-first. Past events produce no reminder.
+ * Build the notification feed with newest updates first, followed by upcoming-event
+ * reminders in event order. Past events produce no reminder.
  */
 export function buildNotificationFeed(
   announcements: Announcement[],
@@ -79,6 +80,7 @@ export function buildNotificationFeed(
       const item: NotificationItem = {
         id,
         type: 'announcement',
+        announcementId: a.id,
         title: a.title,
         body: a.body,
         timestamp: created ? createdMs : null,
@@ -91,7 +93,7 @@ export function buildNotificationFeed(
     .sort((a, b) => b.createdMs - a.createdMs)
     .map((a) => a.item);
 
-  return [...reminders, ...announcementItems];
+  return sortNotificationFeed([...reminders, ...announcementItems]);
 }
 
 /** Count of unread items in a built feed. */
@@ -103,4 +105,13 @@ export function countUnread(items: NotificationItem[]): number {
 export function formatUnreadBadge(count: number, limit: number = 9): string | null {
   if (count <= 0) return null;
   return count > limit ? `${limit}+` : String(count);
+}
+
+/** Actual notifications are newest first; synthetic upcoming-event reminders follow them. */
+export function sortNotificationFeed(items: NotificationItem[]): NotificationItem[] {
+  return [...items].sort((a, b) => {
+    if (a.type === 'reminder' && b.type !== 'reminder') return 1;
+    if (b.type === 'reminder' && a.type !== 'reminder') return -1;
+    return a.type === 'reminder' ? (a.timestamp ?? Infinity) - (b.timestamp ?? Infinity) : (b.timestamp ?? 0) - (a.timestamp ?? 0);
+  });
 }

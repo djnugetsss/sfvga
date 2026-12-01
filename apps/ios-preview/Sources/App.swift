@@ -84,7 +84,10 @@ struct Browser: UIViewRepresentable {
             let screenFrame = window.screen.coordinateSpace.convert(frame, to: window)
             let overlap = window.bounds.intersection(screenFrame)
             let visible = !overlap.isNull && overlap.height > 120
-            view.evaluateJavaScript("window.dispatchEvent(new CustomEvent('sfvga-native-keyboard', {detail:{visible:\(visible ? "true" : "false")}}))", completionHandler: nil)
+            let inView = window.screen.coordinateSpace.convert(frame, to: view)
+            let covered = view.bounds.intersection(inView)
+            let available = max(100, view.bounds.height - (covered.isNull ? 0 : covered.height))
+            view.evaluateJavaScript("window.dispatchEvent(new CustomEvent('sfvga-native-keyboard', {detail:{visible:\(visible ? "true" : "false"),height:\(available)}}))", completionHandler: nil)
         }
         context.coordinator.keyboardHideObserver = NotificationCenter.default.addObserver(
             forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main
@@ -109,7 +112,7 @@ struct Browser: UIViewRepresentable {
         view.scrollView.bounces = false
         view.scrollView.isDirectionalLockEnabled = true
         view.scrollView.contentInsetAdjustmentBehavior = .never
-        view.load(URLRequest(url: URL(string: "https://sfvga-cabe6-merged-preview.web.app/?preview=ff76043")!, cachePolicy: .reloadIgnoringLocalCacheData))
+        view.load(URLRequest(url: URL(string: "https://sfvga-cabe6-merged-preview.web.app/?preview=phone-polish-20261201")!, cachePolicy: .reloadIgnoringLocalCacheData))
         return view
     }
 
@@ -129,6 +132,7 @@ struct Browser: UIViewRepresentable {
                 return
             }
             guard message.name == "sfvgaStartup", message.body as? String == "ready" else { return }
+            if let view = message.webView { NativePushRouting.attach(view) }
             withAnimation(.easeOut(duration: 0.22)) {
                 startup?.loading = false
                 startup?.failed = false
@@ -151,6 +155,7 @@ struct Browser: UIViewRepresentable {
         }
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
             startup?.dimmed = false
+            NativePushRouting.prepare(webView)
             // Keep the cover until React reports that its first screen is ready.
         }
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

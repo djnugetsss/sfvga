@@ -54,7 +54,7 @@ export function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label htmlFor={htmlFor} className="flex flex-col gap-2">
+    <label htmlFor={htmlFor} className="flex min-w-0 flex-col gap-2">
       <span className="text-base font-semibold text-ink">{label}</span>
       {children}
       {hint && !error ? <span className="text-sm leading-5 text-warmGray400">{hint}</span> : null}
@@ -64,7 +64,7 @@ export function Field({
 }
 
 const inputClasses =
-  'min-h-12 w-full rounded-xl border border-border bg-surface px-4 py-3 text-base text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-0';
+  'min-h-12 min-w-0 w-full max-w-full box-border rounded-xl border border-border bg-surface px-4 py-3 text-base text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-0';
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   const { className = '', ...rest } = props;

@@ -30,10 +30,10 @@ export type RootStackParamList = {
   AlbumList: undefined;
   AlbumView: { albumId: string; eventName: string };
   FeedbackPrompt: { eventId: string; eventName: string };
-  AnnouncementsList: undefined;
+  AnnouncementsList: { eventId?: string; announcementId?: string } | undefined;
   Notifications: undefined;
   /** In-app organizer dashboard (admin-web login + shell). */
-  AdminDashboard: undefined;
+  AdminDashboard: { target?: string } | undefined;
   CompleteProfile: undefined;
 };
 

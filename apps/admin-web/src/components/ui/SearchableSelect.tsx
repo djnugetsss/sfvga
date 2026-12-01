@@ -1,14 +1,12 @@
 'use client';
-
-import { useEffect, useMemo, useRef, useState } from 'react';
-
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 export interface SearchableSelectOption {
   value: string;
   label: string;
   description?: string;
   searchText?: string;
 }
-
 export function SearchableSelect({
   label,
   value,
@@ -28,136 +26,180 @@ export function SearchableSelect({
   emptyMessage?: string;
   disabled?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const rootRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false),
+    [search, setSearch] = useState('');
+  const id = useId(),
+    trigger = useRef<HTMLButtonElement>(null),
+    input = useRef<HTMLInputElement>(null),
+    panel = useRef<HTMLDivElement>(null);
   const selected = options.find((option) => option.value === value);
-  const filteredOptions = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase();
-    if (!normalizedQuery) return options;
-    return options.filter((option) =>
-      `${option.label} ${option.description ?? ''} ${option.searchText ?? ''}`
-        .toLocaleLowerCase()
-        .includes(normalizedQuery),
-    );
-  }, [options, query]);
-
+  const filtered = useMemo(
+    () =>
+      options.filter((option) =>
+        `${option.label} ${option.description ?? ''} ${option.searchText ?? ''}`
+          .toLocaleLowerCase()
+          .includes(search.trim().toLocaleLowerCase()),
+      ),
+    [options, search],
+  );
   useEffect(() => {
     if (!open) return;
-    searchRef.current?.focus();
-    const closeOnOutsideClick = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    const y = window.scrollY,
+      body = document.body,
+      triggerElement = trigger.current;
+    const previous = {
+      position: body.style.position,
+      top: body.style.top,
+      width: body.style.width,
+      overflow: body.style.overflow,
     };
-    const closeOnEscape = (event: KeyboardEvent) => {
+    Object.assign(body.style, {
+      position: 'fixed',
+      top: `-${y}px`,
+      width: '100%',
+      overflow: 'hidden',
+    });
+    // Opening a picker should not summon the keyboard or zoom the page on phones.
+    if (window.matchMedia?.('(pointer: fine)').matches)
+      input.current?.focus({ preventScroll: true });
+    else panel.current?.focus({ preventScroll: true });
+    const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
+      if (event.key !== 'Tab' || !panel.current) return;
+      const controls = Array.from(
+        panel.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), [tabindex="0"]',
+        ),
+      );
+      const first = controls[0],
+        last = controls[controls.length - 1];
+      if (
+        event.shiftKey &&
+        (document.activeElement === first || document.activeElement === panel.current)
+      ) {
+        event.preventDefault();
+        last?.focus();
+      } else if (
+        !event.shiftKey &&
+        (document.activeElement === last || document.activeElement === panel.current)
+      ) {
+        event.preventDefault();
+        first?.focus();
+      }
     };
-    document.addEventListener('mousedown', closeOnOutsideClick);
-    document.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('keydown', escape);
     return () => {
-      document.removeEventListener('mousedown', closeOnOutsideClick);
-      document.removeEventListener('keydown', closeOnEscape);
+      Object.assign(body.style, previous);
+      window.scrollTo(0, y);
+      document.removeEventListener('keydown', escape);
+      if (triggerElement?.isConnected) triggerElement.focus({ preventScroll: true });
     };
   }, [open]);
-
   return (
-    <div ref={rootRef} className="relative flex flex-col gap-2">
-      <span className="text-sm font-semibold text-ink">{label}</span>
+    <div className="flex min-w-0 flex-col gap-2">
+      <span className="text-base font-semibold text-ink">{label}</span>
       <button
+        ref={trigger}
         type="button"
+        aria-label={label}
         disabled={disabled}
-        aria-haspopup="listbox"
+        aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={id}
         onClick={() => {
-          setQuery('');
-          setOpen((current) => !current);
+          setSearch('');
+          setOpen(true);
         }}
-        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-left text-ink shadow-sm outline-none transition disabled:cursor-not-allowed disabled:opacity-60 focus-visible:border-accentStrong focus-visible:ring-0"
+        className="flex min-h-12 min-w-0 w-full items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-left text-base"
       >
-        <span className={selected ? 'min-w-0' : 'text-muted/65'}>
+        <span className="min-w-0">
           <span className="block truncate">{selected?.label ?? placeholder}</span>
           {selected?.description ? (
-            <span className="mt-0.5 block truncate text-sm text-muted">{selected.description}</span>
+            <span className="block truncate text-sm text-muted">{selected.description}</span>
           ) : null}
         </span>
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 20 20"
-          fill="none"
-          className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`}
-        >
-          <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-        </svg>
+        <span aria-hidden>⌄</span>
       </button>
-
-      {open ? (
-        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_18px_50px_rgba(46,28,20,0.16)]">
-          <div className="border-b border-border bg-surfaceMuted/60 p-3">
-            <div className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 focus-within:border-accentStrong">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 20 20"
-                fill="none"
-                className="h-4 w-4 text-muted"
+      {open && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              className="fixed inset-x-0 top-0 z-[110] flex items-center justify-center bg-brandStrong/45 p-3 sm:p-6"
+              style={{ height: 'var(--sfvga-visible-height, 100dvh)' }}
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) setOpen(false);
+              }}
+            >
+              <div
+                ref={panel}
+                id={id}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={`${id}-title`}
+                tabIndex={-1}
+                className="flex min-h-0 w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-canvas shadow-xl outline-none"
+                style={{ maxHeight: 'calc(var(--sfvga-visible-height, 100dvh) - 2rem)' }}
               >
-                <circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" strokeWidth="1.6" />
-                <path
-                  d="m12.5 12.5 4 4"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <input
-                ref={searchRef}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={searchPlaceholder}
-                aria-label={searchPlaceholder}
-                className="searchable-select-input min-h-11 min-w-0 flex-1 border-0 bg-transparent py-2 text-sm text-ink shadow-none outline-none placeholder:text-muted/65"
-              />
-            </div>
-          </div>
-          <div role="listbox" aria-label={label} className="max-h-64 overflow-y-auto p-2">
-            {filteredOptions.length ? (
-              filteredOptions.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="option"
-                  aria-selected={option.value === value}
-                  onClick={() => {
-                    onChange(option.value);
-                    setOpen(false);
-                    setQuery('');
-                  }}
-                  className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-accentSoft focus:bg-accentSoft focus:outline-none ${
-                    option.value === value ? 'bg-accentSoft' : ''
-                  }`}
+                <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3">
+                  <h2 id={`${id}-title`} className="text-xl">
+                    {label}
+                  </h2>
+                  <button
+                    type="button"
+                    className="min-h-12 shrink-0 rounded-xl border border-border px-4 text-base"
+                    onClick={() => setOpen(false)}
+                  >
+                    Close
+                  </button>
+                </header>
+                <div className="shrink-0 border-b border-border p-3">
+                  <input
+                    ref={input}
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder={searchPlaceholder}
+                    aria-label={searchPlaceholder}
+                    className="min-h-12 min-w-0 w-full rounded-xl border border-border bg-surface px-3 py-2 text-base outline-none focus:border-accentStrong"
+                  />
+                </div>
+                <div
+                  role="listbox"
+                  aria-label={label}
+                  className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
+                  style={{ WebkitOverflowScrolling: 'touch' }}
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium text-ink">
-                      {option.label}
-                    </span>
-                    {option.description ? (
-                      <span className="mt-0.5 block truncate text-sm text-muted">
-                        {option.description}
-                      </span>
-                    ) : null}
-                  </span>
-                  {option.value === value ? (
-                    <span className="text-sm font-bold text-accentStrong" aria-hidden="true">
-                      ✓
-                    </span>
-                  ) : null}
-                </button>
-              ))
-            ) : (
-              <p className="px-3 py-6 text-center text-sm text-muted">{emptyMessage}</p>
-            )}
-          </div>
-        </div>
-      ) : null}
+                  {filtered.length ? (
+                    filtered.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="option"
+                        aria-selected={option.value === value}
+                        onClick={() => {
+                          onChange(option.value);
+                          setOpen(false);
+                        }}
+                        className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left text-base hover:bg-accentSoft focus:bg-accentSoft ${option.value === value ? 'bg-accentSoft' : ''}`}
+                      >
+                        <span className="min-w-0 break-words">
+                          <span className="block font-medium">{option.label}</span>
+                          {option.description ? (
+                            <span className="mt-1 block text-sm text-muted">
+                              {option.description}
+                            </span>
+                          ) : null}
+                        </span>
+                        {option.value === value ? <span aria-hidden>✓</span> : null}
+                      </button>
+                    ))
+                  ) : (
+                    <p className="p-6 text-center text-muted">{emptyMessage}</p>
+                  )}
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

@@ -1,4 +1,8 @@
 import React from 'react';
+import { useRoute, useNavigation, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '@/navigation/RootNavigator';
+import Button from '@/components/ui/Button';
 import { ScrollView, StyleSheet, SafeAreaView, RefreshControl, View } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useAnnouncements } from '@/hooks/useAnnouncements';
@@ -17,6 +21,15 @@ export default function AnnouncementsListScreen() {
   const { colors, spacing } = useTheme();
   const { data: announcements, isLoading, isRefetching, isError, refetch } = useAnnouncements();
 
+  const route = useRoute<RouteProp<RootStackParamList, 'AnnouncementsList'>>();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList, 'AnnouncementsList'>>();
+  const announcementId = route.params?.announcementId,
+    eventId = route.params?.eventId;
+  const visible = announcements?.filter((item) =>
+    announcementId ? item.id === announcementId : eventId ? item.eventId === eventId : true,
+  );
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
@@ -29,6 +42,17 @@ export default function AnnouncementsListScreen() {
         }
       >
         <View>
+          {announcementId || eventId ? (
+            <View style={{ marginBottom: spacing.md }}>
+              <Button
+                title="All announcements"
+                variant="secondary"
+                onPress={() =>
+                  navigation.setParams({ announcementId: undefined, eventId: undefined })
+                }
+              />
+            </View>
+          ) : null}
           {isError && announcements?.length ? <InlineRetryBanner onRetry={refetch} /> : null}
           {isLoading ? (
             <>
@@ -36,7 +60,7 @@ export default function AnnouncementsListScreen() {
               <AnnouncementRowSkeleton />
               <AnnouncementRowSkeleton />
             </>
-          ) : !announcements?.length ? (
+          ) : !visible?.length ? (
             isError ? (
               <EmptyState
                 message="We couldn't load announcements. Check your connection and try again."
@@ -47,7 +71,7 @@ export default function AnnouncementsListScreen() {
               <EmptyState message="No announcements yet." />
             )
           ) : (
-            announcements.map((a, index) => {
+            visible.map((a, index) => {
               const created = toDate(a.createdAt);
               return (
                 <AnimatedScreen key={a.id} delay={Math.min(index * 35, 200)}>

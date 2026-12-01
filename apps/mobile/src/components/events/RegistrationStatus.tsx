@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 import type { Event, Registration } from '@sfvga/shared-types';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useClock } from '@/hooks/useClock';
@@ -46,6 +46,7 @@ export function RegistrationStatus({
   const ready = historical || (approved && reg.ticketsReadyRevision === reg.reviewRevision);
   const rejected = reg.reviewStatus === 'rejected';
   const [payerName, setPayerName] = useState(reg.payerName ?? '');
+  const [showPaymentNote, setShowPaymentNote] = useState(Boolean(reg.paymentNote));
   const [paymentNote, setPaymentNote] = useState(reg.paymentNote ?? '');
   const [error, setError] = useState(initialError ?? '');
   useEffect(() => {
@@ -117,11 +118,9 @@ export function RegistrationStatus({
         <Text style={[typography.headingMedium, { color: colors.textPrimary }]}>
           Total: ${reg.totalAmount.toFixed(2)}
         </Text>
-        <Text style={[typography.bodyMedium, { color: colors.textSecondary }]}>
-          Your attendees and quoted total are saved and cannot be changed during payment.
-        </Text>
+
       </Card>
-      <Card style={{ gap: spacing.md }}>
+      {submitted || !open || historical ? <Card style={{ gap: spacing.md }}>
         <Text style={[typography.headingMedium, { color: colors.textPrimary }]}>
           {historical
             ? 'Your registration'
@@ -157,38 +156,23 @@ export function RegistrationStatus({
                     : 'Registration has closed. Contact an organizer in Messages if you need help; payment alone cannot complete this signup.'}
         </Text>
         {ready ? <Button title="View Tickets" onPress={onTickets} /> : null}
-      </Card>
+      </Card> : null}
       {open && (!submitted || (rejected && !reviewRequestedLocally)) ? (
-        <Card style={{ gap: spacing.lg }}>
-          <Text style={[typography.bodyMedium, { color: colors.textPrimary }]}>
-            Finish before{' '}
-            {formatPacificDate(
-              Math.max(paymentDeadline(event), (reg.correctionExpiresAt?.seconds ?? 0) * 1000),
-            )}
-            .
-          </Text>
+        <Card style={{ gap: spacing.md }}>
           <ZellePaymentInstructions amount={reg.totalAmount} completionLabel={submitted ? 'I’ve updated my payment — request review' : undefined} />
-          <View style={{ gap: spacing.sm }}>
-            <Text style={[typography.headingMedium, { color: colors.textPrimary }]}>
-              After sending payment
-            </Text>
-            <Text style={[typography.bodyMedium, { color: colors.textSecondary }]}>
-              Enter the name used for payment so our team can match it to your registration.
-            </Text>
-          </View>
           <Input
             label="Payer’s name"
             value={payerName}
             onChangeText={setPayerName}
             maxLength={150}
           />
-          <Input
+          {!showPaymentNote ? <Button title="Add payment note" variant="secondary" onPress={() => setShowPaymentNote(true)} /> : <Input
             label="Payment reference or note (optional)"
             value={paymentNote}
             onChangeText={setPaymentNote}
             maxLength={1000}
             multiline
-          />
+          />}
           <Button
             title={
               submitted
@@ -199,6 +183,14 @@ export function RegistrationStatus({
             loading={busy}
             disabled={!payerName.trim()}
           />
+          <Text style={[typography.bodyMedium, { color: colors.textPrimary }]}>
+            Finish before{' '}
+            {formatPacificDate(
+              Math.max(paymentDeadline(event), (reg.correctionExpiresAt?.seconds ?? 0) * 1000),
+            )}
+            .
+          </Text>
+
         </Card>
       ) : null}
       {error ? (

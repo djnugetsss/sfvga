@@ -1,8 +1,11 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
+import { useEvent } from '@/hooks/useEvent';
+import { useEventMutations } from '@/hooks/useEventMutations';
+import { Button } from '@/components/ui/Button';
 import { fetchEventAdminRoles } from '@/hooks/useEventAdminRoles';
 import { functionsClient } from '@/services/functionsClient';
 import { useAdminAuth } from '@/hooks/useAdminAuth';
@@ -11,6 +14,9 @@ import { hasEventPermission } from '@/lib/permissions';
 export function EventNavigation({ eventId, actions }: { eventId: string; actions?: ReactNode }) {
   const { access } = useAdminAuth();
   const pathname = usePathname();
+  const { data: event } = useEvent(eventId);
+  const { setEventStatus } = useEventMutations();
+  const [publishError, setPublishError] = useState('');
   const queryClient = useQueryClient();
   const canViewStaff = hasEventPermission(access, eventId, 'staff.view');
   useEffect(() => {
@@ -53,6 +59,11 @@ export function EventNavigation({ eventId, actions }: { eventId: string; actions
       aria-label="Event sections"
       className="mb-5 border-b border-border"
     >
+      {event?.status === 'draft' && pathname !== `/events/${eventId}` ? <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-accent/40 bg-accentSoft px-3 py-2">
+        <span className="inline-flex items-center gap-2 text-base font-semibold text-accentStrong"><span className="h-2.5 w-2.5 rounded-full bg-accent" />Draft</span>
+        {hasEventPermission(access, eventId, 'events.publish') ? <Button loading={setEventStatus.isPending} onClick={() => { setPublishError(''); void setEventStatus.mutateAsync({ eventId, status: 'published' }).catch(error => setPublishError(error instanceof Error ? error.message : 'Could not publish.')); }}>Publish event</Button> : null}
+      </div> : null}
+      {publishError ? <p role="alert" className="mb-3 text-error">{publishError}</p> : null}
       <div className="grid sm:flex" style={{ gridTemplateColumns: visibleItems.map(item => `${tabWidths[item.path]}fr`).join(' ') }}>
       {visibleItems
         .map((item) => {

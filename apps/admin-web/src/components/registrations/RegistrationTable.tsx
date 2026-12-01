@@ -271,8 +271,9 @@ export function RegistrationTable({
                             aria-label={expanded ? 'Collapse tickets' : 'Expand tickets'}
                             onClick={() => setExpandedId(expanded ? null : reg.id)}
                           >
-                            <span className="md:hidden">{expanded ? 'Hide tickets' : 'View tickets'}</span><span className="hidden md:inline">{expanded ? '▾' : '▸'}</span>
+                            <span className="md:hidden">{expanded ? 'Hide tickets' : 'Tickets'}</span><span className="hidden md:inline">{expanded ? '▾' : '▸'}</span>
                           </button>
+                          <Link className="ml-3 inline-flex min-h-12 items-center text-sm font-semibold text-brand md:hidden" href={`/events/${eventId}/messages#registration-${reg.id}`}>Messages{reg.adminUnread ? ' · Unread' : ''}</Link>
                         </td>
                       ) : null}
                       <td data-label="Attendees" className="px-4 py-3">
@@ -283,17 +284,17 @@ export function RegistrationTable({
                           {reg.attendees.length} attendee{reg.attendees.length === 1 ? '' : 's'}<span className="md:hidden"> · {formatCurrency(reg.totalAmount)}</span>
                         </p>
                         {summary ? (
-                          <p className="mt-1 text-sm text-warmGray400">{summary}</p>
+                          <p className="mt-1 hidden text-sm text-warmGray400 md:block">{summary}</p>
                         ) : null}
                       </td>
                       <td data-label="Phone" className="whitespace-nowrap px-4 py-3 text-muted">
                         {reg.accountPhone || '—'}
                       </td>
                       <td data-label="Payer" className="min-w-40 px-4 py-3 text-muted">
-                          <div className="space-y-1 text-sm text-muted">
+                          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted md:block md:space-y-1">
                             <p className="md:hidden"><span className="font-medium">Phone</span> {reg.accountPhone || '—'}</p>
                             <p><span className="font-medium">Payer</span> {reg.payerName || '—'}</p>
-                            <p className="md:hidden"><span className="font-medium">Registered</span> {toDate(reg.submittedAt ?? reg.createdAt) ? formatDateTime(toDate(reg.submittedAt ?? reg.createdAt)!) : '—'}</p>
+
                         {reg.paymentNote ? (
                           <div className="mt-2 max-w-64 border-l-2 border-accent/60 pl-3 text-sm text-ink">
                             <p className="font-semibold text-brand">Payment note</p>
@@ -344,10 +345,10 @@ export function RegistrationTable({
                         reg.totalAmount > 0 &&
                         reg.signupStatus === 'submitted' ? (
                           <fieldset
-                            className="mt-3 flex flex-wrap gap-2"
+                            className="mt-2 flex flex-wrap items-center gap-2"
                             disabled={review.busy || confirming}
                           >
-                            <legend className="mb-1 text-sm font-semibold text-muted">Payment received?</legend>
+                            <legend className="mb-0 text-sm font-semibold text-muted">Payment received?</legend>
                             {[true, false].map((approved) => (
                               <label
                                 key={String(approved)}

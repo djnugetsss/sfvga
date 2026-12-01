@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { signInWithCustomToken } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
+import { safeAdminDestination } from '@/lib/adminDestination';
 import { getFirebaseAuth } from '@/services/firebase';
 import { captureAdminReturnFromQuery, notifyMemberAppClosed } from '@/lib/adminAppReturn';
 import { isTrustedAdminSessionMessage } from '@/lib/adminSessionMessages';
@@ -54,7 +55,7 @@ export default function AdminSessionPage() {
       setMessage('Opening the admin dashboard…');
       try {
         await signInWithCustomToken(getFirebaseAuth(), payload.customToken);
-        router.replace('/dashboard');
+        router.replace(safeAdminDestination(new URLSearchParams(window.location.search).get('target')));
       } catch {
         used = false;
         setMessage('Admin access could not be verified. Return to the member app and try again.');

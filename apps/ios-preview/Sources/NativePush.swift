@@ -13,6 +13,13 @@ final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCen
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
         Messaging.messaging().apnsToken = token
     }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completion: @escaping () -> Void) {
+        let info = response.notification.request.content.userInfo
+        var data: [String: String] = [:]
+        for key in ["type", "eventId", "registrationId", "announcementId"] { if let value = info[key] as? String { data[key] = value } }
+        Task { @MainActor in NativePushRouting.open(data); completion() }
+    }
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) {
         completion([.banner, .sound, .list])
@@ -78,5 +85,21 @@ final class PushBridge: NSObject, WKScriptMessageHandler {
         guard let data = try? JSONSerialization.data(withJSONObject: [id, value, error]),
               let json = String(data: data, encoding: .utf8) else { return }
         view.evaluateJavaScript("window.SFVGAPushReply(...\(json))", completionHandler: nil)
+    }
+}
+
+/** Queue cold-start taps until the authenticated web app has mounted its navigation. */
+@MainActor final class NativePushRouting {
+    static weak var view: WKWebView?
+    static var ready = false
+    static var pending: [String: String]?
+    static func prepare(_ webView: WKWebView) { view = webView; ready = false }
+    static func attach(_ webView: WKWebView) { view = webView; ready = true; flush() }
+    static func open(_ data: [String: String]) { pending = data; flush() }
+    private static func flush() {
+        guard ready, let view, view.url?.host == "sfvga-cabe6-merged-preview.web.app", let data = pending,
+              let encoded = try? JSONSerialization.data(withJSONObject: data), let json = String(data: encoded, encoding: .utf8) else { return }
+        pending = nil
+        view.evaluateJavaScript("window.dispatchEvent(new CustomEvent('sfvga-push-open', {detail:\(json)}))", completionHandler: nil)
     }
 }

@@ -1,5 +1,5 @@
 import type { Announcement, Event } from '@sfvga/shared-types';
-import { buildNotificationFeed, countUnread, formatUnreadBadge } from '@/utils/notifications';
+import { buildNotificationFeed, sortNotificationFeed, countUnread, formatUnreadBadge } from '@/utils/notifications';
 
 const ts = (ms: number) => ({ seconds: Math.floor(ms / 1000), nanoseconds: 0 });
 
@@ -34,7 +34,7 @@ const eventSource = (eventId: string, startMs: number) => ({
 describe('buildNotificationFeed', () => {
   const NOW = 1_000_000_000_000;
 
-  it('places upcoming reminders (soonest first) before newest-first announcements', () => {
+  it('places newest actual notifications before upcoming reminders', () => {
     const items = buildNotificationFeed(
       [announcement('a1', NOW - 5000), announcement('a2', NOW - 1000)],
       [eventSource('e-late', NOW + 20_000), eventSource('e-soon', NOW + 5_000)],
@@ -43,10 +43,10 @@ describe('buildNotificationFeed', () => {
     );
 
     expect(items.map((i) => i.id)).toEqual([
-      'reminder:e-soon',
-      'reminder:e-late',
       'announcement:a2',
       'announcement:a1',
+      'reminder:e-soon',
+      'reminder:e-late',
     ]);
   });
 
@@ -80,4 +80,15 @@ describe('buildNotificationFeed', () => {
     expect(items.find((i) => i.id === 'announcement:a1')?.eventId).toBe('evt-42');
     expect(items.find((i) => i.id === 'reminder:evt-99')?.eventId).toBe('evt-99');
   });
+});
+
+it('sorts private notices and announcements together by actual timestamp', () => {
+  const base = { title: 'Update', body: '', read: false };
+  const items = sortNotificationFeed([
+    { ...base, id: 'older', type: 'payment', timestamp: 100 },
+    { ...base, id: 'future', type: 'reminder', timestamp: 99999 },
+    { ...base, id: 'newest', type: 'announcement', timestamp: 300 },
+    { ...base, id: 'message', type: 'registration_message', timestamp: 200 },
+  ]);
+  expect(items.map(item => item.id)).toEqual(['newest', 'message', 'older', 'future']);
 });

@@ -89,12 +89,17 @@ async function sendFcmPush(tokens: string[], message: PushMessage): Promise<numb
         webpush: {
           headers: { Urgency: 'high' },
           notification: {
-            icon: 'https://sfvga-cabe6.web.app/icon.svg',
+            icon: 'https://sfvga-cabe6.web.app/logo.png',
           },
           fcmOptions: { link: webNotificationLink(message.data) },
         },
       });
       sent += response.successCount;
+      const failures: Record<string, number> = {};
+      for (const result of response.responses ?? []) {
+        if (!result.success) { const code = result.error?.code || 'unknown'; failures[code] = (failures[code] || 0) + 1; }
+      }
+      if (Object.keys(failures).length) console.warn('FCM push failure codes', failures);
     } catch (error) {
       console.error('FCM push delivery failed', error);
     }

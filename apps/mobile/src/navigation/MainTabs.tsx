@@ -131,6 +131,7 @@ export function MainTabs() {
         },
       })}
       screenOptions={({ route }) => ({
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.accentStrong,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarLabelPosition: 'below-icon',
