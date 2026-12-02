@@ -11,7 +11,7 @@ function notificationTarget(data) {
     const query = [event ? `eventId=${event}` : '', data?.announcementId ? `announcementId=${encodeURIComponent(data.announcementId)}` : ''].filter(Boolean).join('&');
     return `/announcements${query ? `?${query}` : ''}`;
   }
-  if (type === 'registration_confirmed' && event) return `/tickets?focusEventId=${event}`;
+  if ((type === 'registration_confirmed' || type === 'event_reminder') && event) return `/tickets?focusEventId=${event}`;
   if (type === 'registration_message' && event) return `/messages?eventId=${event}${data?.registrationId ? `&registrationId=${encodeURIComponent(data.registrationId)}` : ''}`;
   if (type === 'payment' && event) return `/events/${event}/register`;
   if (type === 'role_assigned' && !event) return '/admin';

@@ -21,7 +21,7 @@ describe('webNotificationLink', () => {
 
   it('opens event notifications at event details and organization notices at notifications', () => {
     expect(webNotificationLink({ type: 'event_reminder', eventId: 'abc' })).toBe(
-      'https://sfvga-cabe6.web.app/events/abc',
+      'https://sfvga-cabe6.web.app/tickets?focusEventId=abc',
     );
     expect(webNotificationLink({ type: 'announcement' })).toBe(
       'https://sfvga-cabe6.web.app/notifications',

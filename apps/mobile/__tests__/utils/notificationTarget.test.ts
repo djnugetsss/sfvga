@@ -14,3 +14,7 @@ it('keeps untrusted identifiers inside their path segment', () => {
 it('opens the exact member conversation from its notification', () => {
   expect(notificationTarget({ type: 'registration_message', eventId: 'event', registrationId: 'reg/one' })).toBe('/messages?eventId=event&registrationId=reg%2Fone');
 });
+
+it('opens an upcoming-event reminder at the matching tickets', () => {
+  expect(notificationTarget({ type: 'event_reminder', eventId: 'event one' })).toBe('/tickets?focusEventId=event%20one');
+});

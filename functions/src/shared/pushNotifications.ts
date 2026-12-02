@@ -25,7 +25,7 @@ export function webNotificationLink(data: Record<string, string> | undefined): s
   const origin = 'https://sfvga-cabe6.web.app';
   if (data?.type === 'admin_registration_message' || data?.type === 'admin_registration_attention')
     return `${origin}/admin`;
-  if (data?.type === 'registration_confirmed' && data.eventId) {
+  if (['registration_confirmed', 'event_reminder'].includes(data?.type ?? '') && data?.eventId) {
     return `${origin}/tickets?focusEventId=${encodeURIComponent(data.eventId)}`;
   }
   if (data?.eventId && ['payment', 'registration_message'].includes(data.type))
