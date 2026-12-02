@@ -14,7 +14,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <Script src="/overlay-appearance.js" strategy="afterInteractive"
+        <Script src="/overlay-appearance.js" strategy="beforeInteractive"
           data-member-origin={process.env.NEXT_PUBLIC_MEMBER_WEB_ORIGIN || 'https://sfvga-cabe6.web.app'} />
         <Script src="/keyboard-layout.js" strategy="beforeInteractive"
           data-member-origin={process.env.NEXT_PUBLIC_MEMBER_WEB_ORIGIN || 'https://sfvga-cabe6.web.app'} />

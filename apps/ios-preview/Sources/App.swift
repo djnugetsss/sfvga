@@ -31,7 +31,8 @@ struct SFVGAPreviewApp: App {
                     .transition(.opacity)
                 }
             }
-                .background(startup.boundaryColor.ignoresSafeArea())
+                // UIKit owns the outer edges so popup colors do not wait for a SwiftUI render.
+                .background(Color.clear.ignoresSafeArea())
                 .ignoresSafeArea(.keyboard)
                 .task(id: startup.loading) {
                     // Ask once the first screen is visible, never over the launch cover.
@@ -66,6 +67,38 @@ final class StartupState: ObservableObject {
     }
 }
 
+/// Paint every native fallback surface together, without implicit color animations.
+final class PreviewWebView: WKWebView {
+    private var dimmedBoundary = false
+
+    func applyBoundary(dimmed: Bool) {
+        dimmedBoundary = dimmed
+        let color = dimmed
+            ? UIColor(red: 174 / 255, green: 159 / 255, blue: 148 / 255, alpha: 1)
+            : UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        UIView.performWithoutAnimation {
+            backgroundColor = color
+            underPageBackgroundColor = color
+            scrollView.backgroundColor = color
+            window?.backgroundColor = color
+            window?.rootViewController?.viewIfLoaded?.backgroundColor = color
+        }
+        CATransaction.commit()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        applyBoundary(dimmed: dimmedBoundary)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        applyBoundary(dimmed: dimmedBoundary)
+    }
+}
+
 struct Browser: UIViewRepresentable {
     @ObservedObject var startup: StartupState
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -78,7 +111,7 @@ struct Browser: UIViewRepresentable {
         configuration.userContentController.addUserScript(WKUserScript(source: PushBridge.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.allowsInlineMediaPlayback = true
         configuration.applicationNameForUserAgent = "SFVGAPreview/1.0"
-        let view = WKWebView(frame: .zero, configuration: configuration)
+        let view = PreviewWebView(frame: .zero, configuration: configuration)
         context.coordinator.permissionObserver = NotificationCenter.default.addObserver(
             forName: .init("SFVGAPermissionChanged"), object: nil, queue: .main
         ) { [weak view] _ in
@@ -113,9 +146,7 @@ struct Browser: UIViewRepresentable {
         view.scrollView.panGestureRecognizer.require(toFail: backGesture)
         view.addGestureRecognizer(backGesture)
         view.isOpaque = true
-        view.underPageBackgroundColor = UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
-        view.backgroundColor = UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
-        view.scrollView.backgroundColor = UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
+        view.applyBoundary(dimmed: false)
         view.scrollView.alwaysBounceHorizontal = false
         view.scrollView.bounces = false
         view.scrollView.isDirectionalLockEnabled = true
@@ -125,10 +156,7 @@ struct Browser: UIViewRepresentable {
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
-        let color = startup.dimmed ? UIColor(red: 174 / 255, green: 159 / 255, blue: 148 / 255, alpha: 1) : UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
-        view.backgroundColor = color
-        view.underPageBackgroundColor = color
-        view.scrollView.backgroundColor = color
+        (view as? PreviewWebView)?.applyBoundary(dimmed: startup.dimmed)
     }
 
     class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate, WKScriptMessageHandler {
@@ -136,7 +164,10 @@ struct Browser: UIViewRepresentable {
             guard message.frameInfo.isMainFrame,
                   message.frameInfo.securityOrigin.host == "sfvga-cabe6-merged-preview.web.app" else { return }
             if message.name == "sfvgaAppearance", let data = message.body as? [String: Any], let dimmed = data["dimmed"] as? Bool {
-                startup?.dimmed = dimmed
+                (message.webView as? PreviewWebView)?.applyBoundary(dimmed: dimmed)
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { startup?.dimmed = dimmed }
                 return
             }
             guard message.name == "sfvgaStartup", message.body as? String == "ready" else { return }
@@ -162,6 +193,7 @@ struct Browser: UIViewRepresentable {
             view.evaluateJavaScript("window.dispatchEvent(new Event('sfvga-back'))", completionHandler: nil)
         }
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            (webView as? PreviewWebView)?.applyBoundary(dimmed: false)
             startup?.dimmed = false
             NativePushRouting.prepare(webView)
             // Keep the cover until React reports that its first screen is ready.

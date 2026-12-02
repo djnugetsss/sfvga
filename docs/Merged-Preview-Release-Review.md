@@ -96,3 +96,15 @@ The final merged member bundle matched the live production export byte-for-byte 
 - [x] Deployed only merged member/admin previews. Live member JavaScript matched the tested export byte-for-byte, the worker preserved exact registration links, and the admin message chunk included incoming-only read receipts. No shared backend, security rules, original Hosting or partner Hosting deployment was made.
 
 Physical iPhone verification remains pending because Rahil was unavailable to check the phone. No real-user push test or phone relaunch was performed in this follow-up. Fully closing/reopening SFVGA Preview loads the updated web build; the native wrapper itself did not change.
+
+## December 2, 2026 — popup edge flash follow-up
+
+- [x] Fixed the shared member/admin appearance observer to detect React Native modals from their first mounted `aria-modal` frame, before the animated dialog receives its role. Appearance changes now run before paint rather than waiting another animation frame. Fullscreen panels retain the cream canvas, white fullscreen modal shells are normalized, and stacked dialogs use the top visible dialog.
+- [x] Admin appearance setup loads before hydration. Embedded admin appearance messages still require the matching visible frame, source and origin.
+- [x] Native wrapper now paints the WebView, scroll surface, window and root background together immediately without implicit animations. Existing keyboard, safe-area layout, push and navigation behavior are preserved.
+- [x] Six appearance tests and 194 member/admin regression tests passed; three existing TODO cases remain. Admin typecheck/lint and member production export passed. Local browser QA covered admin delete/duplicate confirmations, member sign-out, fullscreen/mobile and centered/desktop notifications, dismissals and untrusted messages. All 22 sampled opening/closing animation frames had the correct boundary, including the first frame before role=dialog existed. No destructive action was accepted.
+- [x] iOS Release archive compiled successfully. Production export/install remains blocked: Xcode reports no signed-in account and no distribution certificate/private key. The existing production-push build was not replaced with a development build. Physical-device visual confirmation remains pending after signing is restored.
+
+Only merged preview frontend deployments are included. No shared backend, rules, original site or partner site changes.
+
+Deployment verification: both merged preview releases completed. The live member fingerprinted popup script and live admin popup script match the tested source byte-for-byte; admin HTML includes the pre-hydration script setup.
