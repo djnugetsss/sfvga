@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, Linking } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, Linking, Platform, AppState } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useRoute, useNavigation, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useRoute, useNavigation, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Network from 'expo-network';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -20,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { hasPermanentScannerAccess } from '@/utils/scannerAccess';
+import { applyScannerTorch, scannerBridge, type ScannerVideoTrack } from '@/utils/scannerCamera';
 
 type ScannerRoute = RouteProp<RootStackParamList, 'Scanner'>;
 
@@ -41,6 +42,17 @@ export default function ScannerScreen() {
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
 
   const [torchOn, setTorchOn] = useState(false);
+  const [torchBusy, setTorchBusy] = useState(false);
+  const [torchError, setTorchError] = useState<string>();
+  const cameraRoot = useRef<View>(null);
+  const torchBusyRef = useRef(false);
+  const scannerActive = useRef(false);
+  const webTrack = useCallback(() => {
+    const root = cameraRoot.current as unknown as {
+      querySelector?: (selector: string) => { srcObject?: { getVideoTracks: () => ScannerVideoTrack[] } } | null;
+    } | null;
+    return root?.querySelector?.('video')?.srcObject?.getVideoTracks()[0];
+  }, []);
   const [validating, setValidating] = useState(false);
   const [offline, setOffline] = useState(false);
   const [banner, setBanner] = useState<TicketValidateResponse | null>(null);
@@ -55,6 +67,53 @@ export default function ScannerScreen() {
       (staffRoles?.some((role) => role.eventId === eventId && role.canScan) ?? false),
     [adminAccessQuery.data, staffRoles, eventId],
   );
+
+  useFocusEffect(useCallback(() => {
+    if (!canScan || !cameraPermission?.granted) return;
+    scannerActive.current = true;
+    void scannerBridge()?.postMessage({ active: true }).catch(() => undefined);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') return;
+      setTorchOn(false);
+      const bridge = scannerBridge();
+      if (bridge) void bridge.postMessage({ torch: false }).catch(() => undefined);
+      else if (Platform.OS === 'web') void applyScannerTorch(webTrack(), false).catch(() => undefined);
+    });
+    return () => {
+      subscription.remove();
+      scannerActive.current = false;
+      setTorchOn(false);
+      setTorchError(undefined);
+      const bridge = scannerBridge();
+      if (bridge) void bridge.postMessage({ active: false }).catch(() => undefined);
+      else if (Platform.OS === 'web') void applyScannerTorch(webTrack(), false).catch(() => undefined);
+    };
+  }, [canScan, cameraPermission?.granted, webTrack]));
+
+  const toggleTorch = async () => {
+    if (torchBusyRef.current) return;
+    torchBusyRef.current = true;
+    setTorchBusy(true);
+    setTorchError(undefined);
+    const next = !torchOn;
+    try {
+      const bridge = Platform.OS === 'web' ? scannerBridge() : undefined;
+      if (bridge) {
+        const result = await bridge.postMessage({ torch: next });
+        if (result.on !== next) throw new Error('Flashlight could not be switched. Try again.');
+      } else if (Platform.OS === 'web') {
+        await applyScannerTorch(webTrack(), next);
+      }
+      if (scannerActive.current && AppState.currentState === 'active') setTorchOn(next);
+      else if (bridge) await bridge.postMessage({ torch: false }).catch(() => undefined);
+      else if (Platform.OS === 'web') await applyScannerTorch(webTrack(), false).catch(() => undefined);
+    } catch (error) {
+      if (scannerActive.current) setTorchError(error instanceof Error ? error.message : 'Flashlight is unavailable.');
+    } finally {
+      torchBusyRef.current = false;
+      setTorchBusy(false);
+    }
+  };
 
   const refreshConnectivity = useCallback(async () => {
     const state = await Network.getNetworkStateAsync();
@@ -172,7 +231,7 @@ export default function ScannerScreen() {
   }
 
   return (
-    <View style={styles.root}>
+    <View ref={cameraRoot} style={styles.root}>
       <CameraView
         style={StyleSheet.absoluteFill}
         facing="back"
@@ -224,8 +283,11 @@ export default function ScannerScreen() {
       ) : null}
 
       <SafeAreaView style={styles.bottomBar} pointerEvents="box-none">
+        {torchError ? <Text accessibilityRole="alert" style={styles.torchError}>{torchError}</Text> : null}
         <TouchableOpacity
-          onPress={() => setTorchOn((on) => !on)}
+          onPress={() => void toggleTorch()}
+          disabled={torchBusy}
+          accessibilityState={{ disabled: torchBusy, busy: torchBusy, selected: torchOn }}
           style={styles.flashButton}
           accessibilityRole="button"
           accessibilityLabel={torchOn ? 'Turn flashlight off' : 'Turn flashlight on'}
@@ -292,5 +354,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  torchError: { color: '#FFFFFF', backgroundColor: 'rgba(0,0,0,0.75)', padding: 10, borderRadius: 10, marginBottom: 8 },
   flashLabel: { color: '#FFFFFF', fontWeight: '600' },
 });

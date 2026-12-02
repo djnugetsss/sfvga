@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import UserNotifications
+import AVFoundation
 
 @main
 struct SFVGAPreviewApp: App {
@@ -11,6 +12,7 @@ struct SFVGAPreviewApp: App {
         WindowGroup {
             ZStack {
                 Browser(startup: startup)
+                    .ignoresSafeArea(.container, edges: startup.scanning ? .bottom : [])
                 if startup.loading || startup.failed {
                     VStack(spacing: 0) {
                         Image("LaunchLogo").resizable().scaledToFit().frame(width: 144, height: 144)
@@ -55,6 +57,7 @@ struct SFVGAPreviewApp: App {
 }
 
 final class StartupState: ObservableObject {
+    @Published var scanning = false
     @Published var dimmed = false
     var boundaryColor: Color { dimmed ? Color(red: 174 / 255, green: 159 / 255, blue: 148 / 255) : Color(red: 250 / 255, green: 246 / 255, blue: 239 / 255) }
     @Published var loading = true
@@ -107,6 +110,7 @@ struct Browser: UIViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(context.coordinator, name: "sfvgaStartup")
         configuration.userContentController.add(context.coordinator, name: "sfvgaAppearance")
+        configuration.userContentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "sfvgaScanner")
         configuration.userContentController.add(context.coordinator.push, name: "sfvgaPush")
         configuration.userContentController.addUserScript(WKUserScript(source: PushBridge.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.allowsInlineMediaPlayback = true
@@ -159,7 +163,58 @@ struct Browser: UIViewRepresentable {
         (view as? PreviewWebView)?.applyBoundary(dimmed: startup.dimmed)
     }
 
-    class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate, WKScriptMessageHandler {
+    class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
+        private var scannerActive = false
+        private var torchDevice: AVCaptureDevice?
+        private var backgroundObserver: NSObjectProtocol?
+
+        override init() {
+            super.init()
+            backgroundObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+            ) { [weak self] _ in self?.turnTorchOff() }
+        }
+
+        private func turnTorchOff() {
+            guard let device = torchDevice, device.hasTorch else { return }
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                device.torchMode = .off
+            } catch { /* Camera shutdown also releases the torch. */ }
+        }
+
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
+                                   replyHandler: @escaping (Any?, String?) -> Void) {
+            guard message.name == "sfvgaScanner", message.frameInfo.isMainFrame,
+                  message.frameInfo.securityOrigin.protocol == "https",
+                  message.frameInfo.securityOrigin.host == "sfvga-cabe6-merged-preview.web.app",
+                  let data = message.body as? [String: Any] else {
+                replyHandler(nil, "Scanner request is not allowed."); return
+            }
+            if let active = data["active"] as? Bool {
+                scannerActive = active
+                startup?.scanning = active
+                if !active { turnTorchOff() }
+                replyHandler(["on": false], nil); return
+            }
+            guard let on = data["torch"] as? Bool, scannerActive,
+                  UIApplication.shared.applicationState == .active,
+                  AVCaptureDevice.authorizationStatus(for: .video) == .authorized,
+                  let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+                  device.hasTorch, device.isTorchAvailable, device.isTorchModeSupported(on ? .on : .off) else {
+                replyHandler(nil, "Flashlight is unavailable on this camera."); return
+            }
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                if on { try device.setTorchModeOn(level: AVCaptureDevice.maxAvailableTorchLevel) }
+                else { device.torchMode = .off }
+                torchDevice = device
+                replyHandler(["on": device.torchMode == .on], nil)
+            } catch { replyHandler(nil, "The camera could not switch the flashlight. Try again.") }
+        }
+
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.frameInfo.isMainFrame,
                   message.frameInfo.securityOrigin.host == "sfvga-cabe6-merged-preview.web.app" else { return }
@@ -193,6 +248,9 @@ struct Browser: UIViewRepresentable {
             view.evaluateJavaScript("window.dispatchEvent(new Event('sfvga-back'))", completionHandler: nil)
         }
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            turnTorchOff()
+            scannerActive = false
+            startup?.scanning = false
             (webView as? PreviewWebView)?.applyBoundary(dimmed: false)
             startup?.dimmed = false
             NativePushRouting.prepare(webView)
@@ -208,6 +266,8 @@ struct Browser: UIViewRepresentable {
         var keyboardObserver: NSObjectProtocol?
         var keyboardHideObserver: NSObjectProtocol?
         deinit {
+            turnTorchOff()
+            if let backgroundObserver { NotificationCenter.default.removeObserver(backgroundObserver) }
             if let permissionObserver { NotificationCenter.default.removeObserver(permissionObserver) }
             if let keyboardObserver { NotificationCenter.default.removeObserver(keyboardObserver) }
             if let keyboardHideObserver { NotificationCenter.default.removeObserver(keyboardHideObserver) }

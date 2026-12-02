@@ -123,7 +123,7 @@ export function RootNavigator() {
               options={({ navigation }) => ({
                 headerShown: true,
                 title: 'Scan Tickets',
-                presentation: 'modal',
+                presentation: 'fullScreenModal',
                 headerLeft: () => (
                   <NavigationBackButton
                     label="Close scanner"

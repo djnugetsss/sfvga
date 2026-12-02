@@ -108,3 +108,11 @@ Physical iPhone verification remains pending because Rahil was unavailable to ch
 Only merged preview frontend deployments are included. No shared backend, rules, original site or partner site changes.
 
 Deployment verification: both merged preview releases completed. The live member fingerprinted popup script and live admin popup script match the tested source byte-for-byte; admin HTML includes the pre-hydration script setup.
+
+## December 2, 2026 — scanner camera and torch
+
+- [x] Scanner uses fullscreen presentation while retaining its top back/header controls. The iPhone wrapper extends only the active scanner beneath the bottom safe area, leaving the rest of the app's layout unchanged. Flashlight remains a floating control over the camera, with no opaque footer added.
+- [x] Installed Expo 52 web camera implementation does not consume enableTorch. Web scanner now applies torch constraints to its own live camera track, verifies reported hardware state, blocks overlapping toggles, and reports unsupported/failed requests instead of showing false success.
+- [x] Added an iPhone native torch bridge for the trusted merged main-frame origin. It checks active scanning, foreground state, camera authorization and hardware availability, locks device configuration, and returns hardware mode or error. Torch turns off on scanner exit, navigation and background; web also clears its control state on background. No camera permission bypass or new capture session is used.
+- [x] 120 mobile tests passed (one existing TODO), including five new torch tests. Typecheck, lint, web production export and native Release archive passed.
+- [ ] Physical LED and edge-to-edge viewfinder checks remain pending: production export still fails because Xcode has no signed-in account and no distribution signing identity/private key. No development build was installed over the working production-push app. Browser/device support for torch varies and unsupported cameras receive clear feedback.
