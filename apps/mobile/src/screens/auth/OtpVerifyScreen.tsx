@@ -91,7 +91,7 @@ export default function OtpVerifyScreen() {
       <AuthShell
         eyebrow="Phone verification"
         title="Enter the code"
-        subtitle={`We sent a 6-digit verification code to ${phoneNumber}.`}
+        subtitle={`We sent a 6-digit verification code to\n${phoneNumber.replace(/\s/g, '\u00a0')}`}
       >
         <OtpInput
           digits={digits}
