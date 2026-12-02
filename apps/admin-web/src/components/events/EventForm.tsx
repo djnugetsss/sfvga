@@ -509,7 +509,7 @@ export function EventForm({
 
         <div className="mt-4 rounded-xl border border-border bg-canvas p-4">
           <p className="font-semibold text-brand">Payment by Zelle</p>
-          <p className="mt-1 text-base text-muted">Members pay their registration total to {SFVGA_ZELLE_EMAIL} using Zelle in their bank’s app, then return to finish registration.</p>
+          <p className="mt-1 text-base text-muted">Members pay their registration total to {SFVGA_ZELLE_EMAIL} using Zelle, then return to finish registration.</p>
         </div>
 
         <label className="mt-6 flex cursor-pointer items-center gap-3">

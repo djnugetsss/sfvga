@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import type { Event, Registration } from '@sfvga/shared-types';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useClock } from '@/hooks/useClock';
@@ -45,7 +45,10 @@ export function RegistrationStatus({
   const approved = historical || reg.reviewStatus === 'approved' || reg.totalAmount === 0;
   const ready = historical || (approved && reg.ticketsReadyRevision === reg.reviewRevision);
   const rejected = reg.reviewStatus === 'rejected';
-  const [payerName, setPayerName] = useState(reg.payerName ?? '');
+  const savedName = (reg.payerName ?? '').trim().split(/\s+/);
+  const [firstName, setFirstName] = useState(savedName[0] ?? '');
+  const [lastName, setLastName] = useState(savedName.slice(1).join(' '));
+  const payerName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
   const [showPaymentNote, setShowPaymentNote] = useState(Boolean(reg.paymentNote));
   const [paymentNote, setPaymentNote] = useState(reg.paymentNote ?? '');
   const [error, setError] = useState(initialError ?? '');
@@ -160,12 +163,11 @@ export function RegistrationStatus({
       {open && (!submitted || (rejected && !reviewRequestedLocally)) ? (
         <Card style={{ gap: spacing.md }}>
           <ZellePaymentInstructions amount={reg.totalAmount} completionLabel={submitted ? 'I’ve updated my payment — request review' : undefined} />
-          <Input
-            label="Payer’s name"
-            value={payerName}
-            onChangeText={setPayerName}
-            maxLength={150}
-          />
+          <Text style={[typography.bodyMedium, { color: colors.textPrimary }]}>Enter the same name used for your Zelle payment.</Text>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <View style={{ flex: 1, minWidth: 0 }}><Input label="First name" value={firstName} onChangeText={setFirstName} maxLength={75} autoCorrect={false} /></View>
+            <View style={{ flex: 1, minWidth: 0 }}><Input label="Last name" value={lastName} onChangeText={setLastName} maxLength={74} autoCorrect={false} /></View>
+          </View>
           {!showPaymentNote ? <Button title="Add payment note" variant="secondary" onPress={() => setShowPaymentNote(true)} /> : <Input
             label="Payment reference or note (optional)"
             value={paymentNote}

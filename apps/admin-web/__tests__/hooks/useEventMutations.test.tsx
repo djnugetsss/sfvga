@@ -13,7 +13,7 @@ jest.mock('@/providers/AuthProvider', () => ({
 }));
 jest.mock('@/services/firebase', () => ({ getFirestoreDb: jest.fn() }));
 jest.mock('firebase/firestore', () => ({
-  Timestamp: class Timestamp {},
+  Timestamp: class Timestamp { static fromDate(date: Date) { return { seconds: date.getTime() / 1000 }; } },
   getDoc: jest.fn(),
   doc: jest.fn(),
 }));
@@ -76,4 +76,14 @@ it('shows a publish decision immediately and restores the old status if the serv
   });
   expect(client.getQueryData<Event>(['admin', 'event', 'event'])?.status).toBe('draft');
   expect(client.getQueryData<Event[]>(['admin', 'events', 'all'])?.[0]?.status).toBe('draft');
+});
+
+it('updates the saved editor cache after server acknowledgement without a follow-up read', async () => {
+  call.mockResolvedValue({});
+  const { client, result } = setup();
+  client.setQueryData(['admin', 'event', 'event'], { id: 'event', title: 'Old title', status: 'draft' });
+  const changes = { ...input, title: 'Saved title', startAt: '2026-12-10T18:00:00Z', endAt: '2026-12-10T20:00:00Z' };
+  await act(async () => { await result.current.updateEvent.mutateAsync({ eventId: 'event', input: changes }); });
+  expect(client.getQueryData(['admin', 'event', 'event'])).toMatchObject({ title: 'Saved title', status: 'draft', startAt: { seconds: Date.parse(changes.startAt) / 1000 } });
+  expect(readEvent).not.toHaveBeenCalled();
 });

@@ -189,6 +189,17 @@ export function useEventMutations() {
         }),
       );
 
+      queryClient.setQueryData<Event | null>(['admin', 'event', eventId], (current) => current ? {
+        ...current,
+        ...input,
+        ...mediaPatch,
+        startAt: Timestamp.fromDate(new Date(input.startAt)),
+        endAt: Timestamp.fromDate(new Date(input.endAt)),
+        registrationDeadline: input.registrationDeadline ? Timestamp.fromDate(new Date(input.registrationDeadline)) : undefined,
+        capacity: input.capacity ?? undefined,
+        photoAlbumUrl: input.photoAlbumUrl || undefined,
+      } : current);
+
       // New or changed album link → post an in-app announcement (and push if Functions are live).
       const shouldNotify = Boolean(nextAlbum) && nextAlbum !== previousAlbum;
       if (!shouldNotify) return { photoNotify: null };

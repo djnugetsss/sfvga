@@ -20,6 +20,8 @@ export default function EventsPage() {
   const { data: events, isLoading, isError, refetch } = useEvents();
   const { setEventStatus, duplicateEvent, deleteEvent } = useEventMutations();
   const [dupTarget, setDupTarget] = useState<Event | null>(null);
+  const [unpublishTarget, setUnpublishTarget] = useState<Event | null>(null);
+  const [statusError, setStatusError] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Event | null>(null);
   const [deleteError, setDeleteError] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -51,6 +53,10 @@ export default function EventsPage() {
         eventId: event.id,
         status: event.status === 'published' ? 'draft' : 'published',
       });
+      setUnpublishTarget(null);
+      setStatusError(false);
+    } catch {
+      setStatusError(true);
     } finally {
       setBusyId(null);
     }
@@ -142,7 +148,7 @@ export default function EventsPage() {
       ) : (
         <EventList
           events={visibleEvents}
-          onTogglePublish={togglePublish}
+          onTogglePublish={(event) => { setStatusError(false); if (event.status === 'published') setUnpublishTarget(event); else void togglePublish(event); }}
           onDuplicate={(event) => setDupTarget(event)}
           onDelete={(event) => {
             setDeleteError(false);
@@ -163,6 +169,16 @@ export default function EventsPage() {
         />
       )}
 
+      {statusError && !unpublishTarget ? <ErrorBanner message="Couldn’t update the event. Please try again." /> : null}
+      <ConfirmDialog
+        open={!!unpublishTarget}
+        title="Unpublish event?"
+        description={<><strong>{unpublishTarget?.title}</strong> will be hidden from member signups until you publish it again. Existing registrations are kept.{statusError ? <p role="alert">Couldn’t unpublish. Please try again.</p> : null}</>}
+        confirmLabel="Unpublish event"
+        loading={!!unpublishTarget && busyId === unpublishTarget.id}
+        onConfirm={() => { if (unpublishTarget && !busyId) void togglePublish(unpublishTarget); }}
+        onCancel={() => { setUnpublishTarget(null); setStatusError(false); }}
+      />
       <DuplicateEventDialog
         open={!!dupTarget}
         eventTitle={dupTarget?.title ?? ''}

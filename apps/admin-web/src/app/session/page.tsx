@@ -25,6 +25,7 @@ export default function AdminSessionPage() {
   const [message, setMessage] = useState('Waiting for the SFVGA member app…');
 
   useEffect(() => {
+    router.prefetch(safeAdminDestination(new URLSearchParams(window.location.search).get('target')));
     let used = false;
     captureAdminReturnFromQuery();
     const announceReady = () => {

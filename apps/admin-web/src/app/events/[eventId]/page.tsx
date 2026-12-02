@@ -11,6 +11,7 @@ import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { hasEventPermission } from '@/lib/permissions';
 import { PageHeader, Skeleton, EmptyState, ErrorBanner, Badge } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { functionsClient } from '@/services/functionsClient';
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -35,6 +36,7 @@ export default function EventDetailPage() {
   }, [canEdit, eventId]);
   const { data: event, isLoading, isError, refetch } = useEvent(eventId);
   const { updateEvent, setEventStatus } = useEventMutations();
+  const [confirmUnpublish, setConfirmUnpublish] = useState(false);
   const [savedVersion, setSavedVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
@@ -44,8 +46,7 @@ export default function EventDetailPage() {
     setSaveNotice(null);
     try {
       const result = await updateEvent.mutateAsync({ eventId, input, media });
-      const refreshed = await refetch();
-      if (!refreshed.isError && refreshed.data) setSavedVersion(version => version + 1);
+      setSavedVersion(version => version + 1);
       const notify = result.photoNotify;
       if (notify?.announced) {
         if (notify.registrantCount === 0) {
@@ -74,6 +75,7 @@ export default function EventDetailPage() {
         eventId,
         status: event.status === 'published' ? 'draft' : 'published',
       });
+      setConfirmUnpublish(false);
     } catch (err) {
       setError(errorMessage(err, "Couldn't update the event status. Please try again."));
     }
@@ -133,7 +135,8 @@ export default function EventDetailPage() {
                     variant={event.status === 'published' ? 'secondary' : 'primary'}
                     loading={setEventStatus.isPending}
                     onClick={() => {
-                      void togglePublish();
+                      if (event.status === 'published') setConfirmUnpublish(true);
+                      else void togglePublish();
                     }}
                   >
                     {event.status === 'published' ? 'Unpublish' : 'Publish'}
@@ -161,6 +164,15 @@ export default function EventDetailPage() {
           )}
         </>
       )}
+      <ConfirmDialog
+        open={confirmUnpublish}
+        title="Unpublish event?"
+        description={<><strong>{event?.title}</strong> will be hidden from member signups until you publish it again. Existing registrations are kept.{error ? <p role="alert">{error}</p> : null}</>}
+        confirmLabel="Unpublish event"
+        loading={setEventStatus.isPending}
+        onConfirm={() => { if (!setEventStatus.isPending) void togglePublish(); }}
+        onCancel={() => { setConfirmUnpublish(false); setError(null); }}
+      />
     </RequireEventPermission>
   );
 }

@@ -13,7 +13,9 @@ export interface AdminTicket extends Ticket {
  * page so staff can view current status and historical QR generations.
  */
 export function useEventTickets(eventId: string, registrationIds: string[]) {
-  const ids = useMemo(() => [...new Set(registrationIds)].sort(), [registrationIds]);
+  // Registration status updates must not tear down every ticket subscription.
+  const idsKey = JSON.stringify([...new Set(registrationIds)].sort());
+  const ids = useMemo(() => JSON.parse(idsKey) as string[], [idsKey]);
   const [result, setResult] = useState<{
     eventId: string;
     tickets: Record<string, AdminTicket[]>;

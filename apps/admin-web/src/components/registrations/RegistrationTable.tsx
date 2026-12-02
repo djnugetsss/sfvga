@@ -44,8 +44,10 @@ export function RegistrationTable({
   const [confirming, setConfirming] = useState(false);
   const openedHash = useRef('');
 
+  useEffect(() => { setExpandedId(null); openedHash.current = ''; }, [eventId]);
+
   useEffect(() => {
-    // Payment links reveal the registration's ticket details.
+    // Focus the linked registration without revealing its tickets.
     const openLinkedRegistration = () => {
       const hash = window.location.hash;
       if (!hash.startsWith('#registration-') || hash === openedHash.current) return;
@@ -59,7 +61,7 @@ export function RegistrationTable({
       openedHash.current = hash;
       setSearch('');
       setStatus('all');
-      setExpandedId(id);
+      setExpandedId(null);
       requestAnimationFrame(() =>
         document.getElementById(`registration-${id}`)?.scrollIntoView({ block: 'center' }),
       );
@@ -261,7 +263,7 @@ export function RegistrationTable({
 
                 return (
                   <React.Fragment key={reg.id}>
-                    <tr className="align-middle" id={`registration-${reg.id}`}>
+                    <tr className="scroll-mt-28 align-middle target:bg-accent/10" id={`registration-${reg.id}`}>
                       {showTickets ? (
                         <td data-label="Tickets" className="px-2 py-3">
                           <button
@@ -291,19 +293,18 @@ export function RegistrationTable({
                         {reg.accountPhone || '—'}
                       </td>
                       <td data-label="Payer" className="min-w-40 px-4 py-3 text-muted">
-                          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted md:block md:space-y-1">
-                            <p className="md:hidden"><span className="font-medium">Phone</span> {reg.accountPhone || '—'}</p>
-                            <p><span className="font-medium">Payer</span> {reg.payerName || '—'}</p>
+                          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm text-muted md:block md:space-y-1">
+                            <p className="md:hidden"><span className="block font-medium md:inline">Phone</span> {reg.accountPhone || '—'}</p>
+                            <p><span className="block font-medium md:inline">Payer</span> {reg.payerName || '—'}</p>
 
                         {reg.paymentNote ? (
-                          <div className="mt-2 max-w-64 border-l-2 border-accent/60 pl-3 text-sm text-ink">
-                            <p className="font-semibold text-brand">Payment note</p>
-                            <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                              {reg.paymentNote.length > 80 && !noteExpanded
-                                ? `${reg.paymentNote.slice(0, 80).trimEnd()}…`
+                          <div className="col-span-2 mt-1 text-sm text-ink">
+                            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]"><span className="font-semibold text-brand">Payment note</span>{': '}
+                              {reg.paymentNote.length > 56 && !noteExpanded
+                                ? `${reg.paymentNote.slice(0, 56).trimEnd()}…`
                                 : reg.paymentNote}
                             </p>
-                            {reg.paymentNote.length > 80 ? (
+                            {reg.paymentNote.length > 56 ? (
                               <button
                                 type="button"
                                 className="mt-1 min-h-12 rounded-lg py-2 text-left font-semibold text-brand hover:underline"
@@ -348,7 +349,8 @@ export function RegistrationTable({
                             className="mt-2 flex flex-wrap items-center gap-2"
                             disabled={review.busy || confirming}
                           >
-                            <legend className="mb-0 text-sm font-semibold text-muted">Payment received?</legend>
+                            <legend className="sr-only md:not-sr-only md:text-sm md:font-semibold md:text-muted">Payment received?</legend>
+                            <span aria-hidden="true" className="text-sm font-medium text-muted md:hidden">Payment received?</span>
                             {[true, false].map((approved) => (
                               <label
                                 key={String(approved)}
@@ -393,7 +395,7 @@ export function RegistrationTable({
                     </tr>
                     {showTickets && expanded ? (
                       <tr>
-                        <td colSpan={7} className="bg-warmGray50/40 px-4 py-4">
+                        <td colSpan={8} className="bg-warmGray50/40 px-4 py-4">
                           <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-warmGray400">
                             Tickets
                           </p>

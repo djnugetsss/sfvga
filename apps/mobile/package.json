@@ -7,7 +7,7 @@
     "dev": "expo start",
     "start": "expo start",
     "web": "node ../../scripts/start-web.mjs",
-    "build:web": "node ../../scripts/write-firebase-messaging-config.mjs && expo export --platform web",
+    "build:web": "node ../../scripts/write-firebase-messaging-config.mjs && expo export --platform web && node ../../scripts/cache-preview-assets.mjs",
     "android": "expo start --android",
     "ios": "expo run:ios",
     "lint": "eslint src --ext .ts,.tsx",

@@ -26,7 +26,19 @@ self.addEventListener('notificationclick', function (event) {
   var url = new URL(notificationTarget(data), self.location.origin).href;
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async function (windows) {
     for (var client of windows) {
-      if (new URL(client.url).origin === self.location.origin) { await client.navigate(url); return client.focus(); }
+      if (new URL(client.url).origin === self.location.origin) {
+        // Wake a background app before waiting for its navigation acknowledgement.
+        await client.focus();
+        // Old tabs may not have the in-app listener yet. Fall back only if unacknowledged.
+        var received = await new Promise(function (resolve) {
+          var channel = new MessageChannel();
+          var timeout = setTimeout(function () { channel.port1.close(); resolve(false); }, 1200);
+          channel.port1.onmessage = function () { clearTimeout(timeout); channel.port1.close(); resolve(true); };
+          client.postMessage({ type: 'sfvga-notification-open', data: data }, [channel.port2]);
+        });
+        if (!received) await client.navigate(url);
+        return client;
+      }
     }
     return self.clients.openWindow(url);
   }));

@@ -120,7 +120,7 @@ struct Browser: UIViewRepresentable {
         view.scrollView.bounces = false
         view.scrollView.isDirectionalLockEnabled = true
         view.scrollView.contentInsetAdjustmentBehavior = .never
-        view.load(URLRequest(url: URL(string: "https://sfvga-cabe6-merged-preview.web.app/?preview=phone-polish-20261201")!, cachePolicy: .reloadIgnoringLocalCacheData))
+        view.load(URLRequest(url: URL(string: "https://sfvga-cabe6-merged-preview.web.app/?preview=phone-polish-20261201")!, cachePolicy: .useProtocolCachePolicy))
         return view
     }
 

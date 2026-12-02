@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { getMessaging, onMessage } from 'firebase/messaging';
-import { notificationTarget } from '@/utils/notificationTarget';
+import { openNotification } from '@/navigation/notificationNavigation';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { getFirebaseApp, paymentTestMode } from '@/services/firebase';
 import { notificationService } from '@/services/notificationService';
@@ -19,15 +19,32 @@ type WebNotificationConstructor = new (
 export function usePushNotifications() {
   const { firebaseUser, userProfile } = useAuthContext();
   const uid = firebaseUser?.uid;
-  const pendingNative = useRef<Record<string, string> | null>(null);
   useEffect(() => {
-    const browser = globalThis as unknown as { addEventListener?: (name: string, fn: (event: { detail?: Record<string, string> }) => void) => void; removeEventListener?: (name: string, fn: (event: { detail?: Record<string, string> }) => void) => void; location?: { assign: (url: string) => void } };
-    const route = (data: Record<string, string>) => { if (!uid) pendingNative.current = data; else browser.location?.assign(notificationTarget(data)); };
-    const receive = (event: { detail?: Record<string, string> }) => { if (event.detail) route(event.detail); };
+    const receive = (event: Event) => {
+      const data = (event as CustomEvent<Record<string, string>>).detail;
+      if (data) openNotification(data);
+    };
+    const receiveWorker = (event: { data?: { type?: string; data?: Record<string, string> }; ports?: { postMessage: (value: string) => void }[] }) => {
+      if (event.data?.type === 'sfvga-notification-open' && event.data.data) {
+        openNotification(event.data.data);
+        event.ports?.[0]?.postMessage('received');
+      }
+    };
+    const browser = globalThis as unknown as {
+      addEventListener?: (name: string, handler: typeof receive) => void;
+      removeEventListener?: (name: string, handler: typeof receive) => void;
+      navigator?: { serviceWorker?: {
+        addEventListener: (name: string, handler: typeof receiveWorker) => void;
+        removeEventListener: (name: string, handler: typeof receiveWorker) => void;
+      } };
+    };
     browser.addEventListener?.('sfvga-push-open', receive);
-    if (uid && pendingNative.current) { const data = pendingNative.current; pendingNative.current = null; route(data); }
-    return () => browser.removeEventListener?.('sfvga-push-open', receive);
-  }, [uid]);
+    browser.navigator?.serviceWorker?.addEventListener('message', receiveWorker);
+    return () => {
+      browser.removeEventListener?.('sfvga-push-open', receive);
+      browser.navigator?.serviceWorker?.removeEventListener('message', receiveWorker);
+    };
+  }, []);
   const pushEnabled = userProfile?.notificationPrefs?.pushEnabled !== false;
 
   useEffect(() => {
@@ -73,10 +90,7 @@ export function usePushNotifications() {
         });
         notification.onclick = () => {
           notification.close();
-          const location = (
-            globalThis as unknown as { location?: { assign: (url: string) => void } }
-          ).location;
-          location?.assign(notificationTarget(payload.data));
+          openNotification(payload.data ?? {});
         };
       });
     } catch {

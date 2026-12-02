@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import EventDetailPage from '@/app/events/[eventId]/page';
 
 jest.mock('@tanstack/react-query', () => ({
@@ -14,8 +14,9 @@ const mockEvent = { id: 'e', title: 'Event', status: 'published', updatedAt: { s
 jest.mock('@/hooks/useEvent', () => ({
   useEvent: () => ({ data: mockEvent }),
 }));
+const mockSetStatus = jest.fn().mockResolvedValue({});
 jest.mock('@/hooks/useEventMutations', () => ({
-  useEventMutations: () => ({ updateEvent: {}, setEventStatus: {} }),
+  useEventMutations: () => ({ updateEvent: {}, setEventStatus: { mutateAsync: mockSetStatus, isPending: false } }),
 }));
 jest.mock('@/components/RequireEventPermission', () => ({
   RequireEventPermission: ({ children }: any) => children,
@@ -43,4 +44,18 @@ it('shows the editor directly and preserves a draft when a live event update arr
   mockEvent.updatedAt = { seconds: 2 };
   view.rerender(<EventDetailPage />);
   expect((screen.getByRole('textbox', { name: 'Event title' }) as HTMLInputElement).value).toBe('Unsaved event title');
+});
+
+it('requires confirmation before unpublishing and lets an organizer cancel', async () => {
+  mockSetStatus.mockClear();
+  render(<EventDetailPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Unpublish', exact: true }));
+  expect(mockSetStatus).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(mockSetStatus).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Unpublish', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Unpublish event', exact: true }));
+  await waitFor(() => expect(mockSetStatus).toHaveBeenCalledWith({ eventId: 'e', status: 'draft' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 });

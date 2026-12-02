@@ -59,7 +59,8 @@ describe('saved payment signup screen', () => {
     expect(screen.getByText('Pay $25.00 with Zelle')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'I’ve paid — finish registration' }));
     expect(functionsClient.call).not.toHaveBeenCalled();
-    fireEvent.changeText(screen.getByLabelText('Payer’s name'), 'Test Payer');
+    fireEvent.changeText(screen.getByLabelText('First name'), 'Test');
+    fireEvent.changeText(screen.getByLabelText('Last name'), 'Payer');
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: 'I’ve paid — finish registration' }));
     });
@@ -91,7 +92,8 @@ describe('saved payment signup screen', () => {
         />
       </ThemeProvider>,
     );
-    fireEvent.changeText(screen.getByLabelText('Payer’s name'), 'Test Payer');
+    fireEvent.changeText(screen.getByLabelText('First name'), 'Test');
+    fireEvent.changeText(screen.getByLabelText('Last name'), 'Payer');
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: 'I’ve paid — finish registration' }));
     });
@@ -108,7 +110,8 @@ describe('saved payment signup screen', () => {
   it('does not show a checkmark when the server cannot finish the paid registration', async () => {
     jest.mocked(functionsClient.call).mockRejectedValueOnce(new Error('Please try again.'));
     const screen = render(wrap(reg));
-    fireEvent.changeText(screen.getByLabelText('Payer’s name'), 'Test Payer');
+    fireEvent.changeText(screen.getByLabelText('First name'), 'Test');
+    fireEvent.changeText(screen.getByLabelText('Last name'), 'Payer');
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: 'I’ve paid — finish registration' }));
     });

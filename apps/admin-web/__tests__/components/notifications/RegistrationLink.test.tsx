@@ -11,7 +11,7 @@ jest.mock('@/components/registrations/RegistrationConversation', () => ({
   RegistrationConversation: () => <div>Private conversation opened</div>,
 }));
 
-it('opens ticket details and links to the separate Messages page without embedding chat', () => {
+it('keeps linked-registration tickets collapsed and links to the separate Messages page without embedding chat', () => {
   window.history.replaceState(null, '', '/events/e/registrations#registration-r');
   Element.prototype.scrollIntoView = jest.fn();
   const props = { eventId: 'e', eventTitle: 'Event', canManage: true, registrations: [] as any[] };
@@ -20,9 +20,14 @@ it('opens ticket details and links to the separate Messages page without embeddi
   const registrations = [{ id: 'r', attendees: [{ name: 'Test' }], totalAmount: 10,
     paymentStatus: 'unpaid', createdAt: { seconds: 1 } } as any];
   view.rerender(<RegistrationTable {...props} registrations={registrations} />);
+  expect(screen.queryByText('Loading tickets…')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Expand tickets' }).getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(screen.getByRole('button', { name: 'Expand tickets' }));
   expect(screen.getByText('Loading tickets…')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Export CSV' })).toHaveProperty('disabled', true);
   view.rerender(<RegistrationTable {...props} registrations={registrations} ticketsByRegistration={{ r: [] }} />);
+  expect(screen.getByText('Ticket details opened')).toBeTruthy();
+  view.rerender(<RegistrationTable {...props} registrations={registrations.map(r => ({ ...r, paymentStatus: 'paid' }))} ticketsByRegistration={{ r: [] }} />);
   expect(screen.getByText('Ticket details opened')).toBeTruthy();
   expect(screen.queryByText('Private conversation opened')).toBeNull();
   expect(screen.getByRole('link', { name: 'Open private messages' }).getAttribute('href')).toBe(

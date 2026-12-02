@@ -1,11 +1,13 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { DefaultTheme, NavigationContainer, useNavigationContainerRef, type NavigatorScreenParams } from '@react-navigation/native';
+import { getActionFromState, getStateFromPath, DefaultTheme, NavigationContainer, useNavigationContainerRef, type NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { AuthStack, type AuthStackParamList } from './AuthStack';
 import { MainTabs, type MainTabParamList } from './MainTabs';
 import { linking } from './linking';
+import { clearPendingNotification, listenForNotificationNavigation } from './notificationNavigation';
+import { notificationTarget } from '@/utils/notificationTarget';
 import { useLaunchHandoff } from '@/hooks/useLaunchHandoff';
 import { usePreviewBack } from '@/hooks/usePreviewBack';
 import { LaunchScreen } from '@/components/ui/LaunchScreen';
@@ -40,10 +42,25 @@ export type RootStackParamList = {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
-  const { isLoading, isProfileLoading, isAuthenticated, userProfile, profileUnavailable, retryProfile } = useAuthContext();
+  const { firebaseUser, isLoading, isProfileLoading, isAuthenticated, userProfile, profileUnavailable, retryProfile } = useAuthContext();
   const { colors } = useTheme();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [navigationReady, setNavigationReady] = useState(false);
+  const previousUid = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const uid = firebaseUser?.uid;
+    if (previousUid.current && previousUid.current !== uid) clearPendingNotification();
+    previousUid.current = uid;
+  }, [firebaseUser?.uid]);
+  useEffect(() => {
+    if (!navigationReady || !isAuthenticated || isProfileLoading || profileUnavailable || !userProfile?.displayName?.trim()) return;
+    return listenForNotificationNavigation((data) => {
+      if (!navigationRef.isReady()) return;
+      const state = getStateFromPath(notificationTarget(data), linking.config);
+      const action = state && getActionFromState(state, linking.config);
+      if (action) navigationRef.dispatch(action);
+    });
+  }, [navigationReady, isAuthenticated, isProfileLoading, profileUnavailable, userProfile?.displayName, navigationRef]);
   const goBackFromPreview = useCallback(() => {
     if (!navigationRef.isReady()) return;
     const state = navigationRef.getRootState();

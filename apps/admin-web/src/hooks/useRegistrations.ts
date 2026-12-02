@@ -17,7 +17,10 @@ export function useRegistrations(eventId: string, enabled = true) {
     const db = getFirestoreDb();
     return onSnapshot(
       collection(db, 'events', eventId, 'registrations'),
-      () => queryClient.invalidateQueries({ queryKey: ['admin', 'registrations', eventId] }),
+      (snapshot) => queryClient.setQueryData<AdminRegistration[]>(
+        ['admin', 'registrations', eventId],
+        snapshot.docs.map((entry) => ({ ...(entry.data() as Registration), id: entry.id })),
+      ),
       () => {
         /* keep last cached data on listener error */
       },

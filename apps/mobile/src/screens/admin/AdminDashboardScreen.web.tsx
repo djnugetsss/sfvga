@@ -38,6 +38,7 @@ export default function AdminDashboardScreen() {
   const adminOrigin = useMemo(() => getAdminOrigin(), []);
   const frameRef = useRef<{ contentWindow: BrowserMessageEvent['source'] } | null>(null);
   const sessionFinished = useRef(false);
+  const frameReady = useRef(false);
   const [customToken, setCustomToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -61,6 +62,7 @@ export default function AdminDashboardScreen() {
   useEffect(() => {
     let active = true;
     sessionFinished.current = false;
+    frameReady.current = false;
     setCustomToken(null); setLoading(true); setLoadError(null);
     functionsClient.auth
       .createAdminSession()
@@ -74,8 +76,12 @@ export default function AdminDashboardScreen() {
   }, [sessionUrl]);
 
   useEffect(() => {
+    if (frameReady.current && customToken && !sessionFinished.current) {
+      frameRef.current?.contentWindow?.postMessage({ type: ADMIN_SESSION, customToken }, adminOrigin);
+    }
     const onMessage = (event: BrowserMessageEvent) => {
       if (event.origin !== adminOrigin || event.source !== frameRef.current?.contentWindow) return;
+      if (isAdminReadyPayload(event.data)) frameReady.current = true;
       if (isAdminFailedPayload(event.data)) {
         setLoading(false);
         setLoadError('Admin access could not be verified. Return to Home and try again.');

@@ -41,8 +41,8 @@ it('shows payment-note text in the registration list and reveals long notes on r
   expect(screen.getByText('Read full note').closest('details')).toBeNull();
   expect(screen.getByText('Test Payer')).toBeTruthy();
   fireEvent.click(screen.getByText('Read full note'));
-  expect(screen.getByText(longNote.trimEnd())).toBeTruthy();
+  expect(screen.getByText('Payment note').parentElement?.textContent).toContain(longNote.trimEnd());
   expect(screen.getAllByText(/Bank reference ABCD/)).toHaveLength(1);
   fireEvent.click(screen.getByText('Show less'));
-  expect(screen.queryByText(longNote.trimEnd())).toBeNull();
+  expect(screen.getByText('Payment note').parentElement?.textContent).not.toContain(longNote.trimEnd());
 });

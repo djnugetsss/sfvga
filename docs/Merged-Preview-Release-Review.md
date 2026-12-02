@@ -38,5 +38,31 @@ The active payment flow now uses Zelle instructions rather than payment URLs. Ba
 - [x] Created a separate Production APNs key scoped only to org.sfvga.app.dev, uploaded it to the matching Firebase iOS app, and verified both development and production rows in Firebase. Private keys remain outside Git with owner-only permissions.
 - [x] Moved the first-launch notification authorization request until the first screen is ready. Existing permission decisions are respected; already-authorized installs register without another popup. Camera access remains contextual to the ticket scanner.
 - [x] Debug device build, simulator build, Release archive and release-testing export succeeded. Verified the exported app has aps-environment=production and get-task-allow=false, then installed and launched it on the paired iPhone. No TestFlight/public upload, original-site deployment, shared function deployment or Android change was made in this follow-up.
-- [ ] Sent the specifically labeled production member/admin push tests only to Rahil's confirmed account. FCM accepted four valid saved tokens per test; eleven older tokens were unregistered. Physical production delivery and in-app admin tapping await confirmation.
+- [x] Sent the specifically labeled production member/admin push tests only to Rahil's confirmed account. FCM accepted four valid saved tokens per test; eleven older tokens were unregistered. Rahil subsequently confirmed that production push works. This follow-up did not send alerts to other members.
 - [ ] The first-install permission dialog still needs visual confirmation on a fresh iOS installation. The isolated simulator app built and launched, but its graphical UI is unavailable to the current computer-control surface. Existing phone permissions were not reset.
+
+
+## December 1, 2026 — notification speed, payment clarity and compact review
+
+- [x] Native and foreground-web notification taps now navigate through the mounted authenticated navigator instead of reloading the entire member app. Cold taps wait for sign-in/profile readiness; queued taps are cleared when the signed-in account changes. Service-worker taps focus/message a same-origin app, with an acknowledged fallback for older tabs.
+- [x] Fingerprinted launch scripts/logo, Expo bundles and imported assets use immutable caching on merged Hosting. HTML, root compatibility scripts, push worker and Firebase configuration still revalidate. The iPhone wrapper uses normal HTTP caching. Versioned asset URLs change whenever their contents change.
+- [x] Admin opening sends a ready token immediately and prefetches destination code while authentication completes. Server authorization remains required. Event saves update their cache only after server acknowledgement, removing the extra blocking read; live snapshots reconcile later changes. Registration snapshots update the list directly rather than triggering another download, and payment updates no longer restart unchanged ticket listeners.
+- [x] Both event-list and event-detail Unpublish actions require confirmation. Cancellation leaves the event published; failure allows retry.
+- [x] Payment instructions label the Zelle recipient email and amount, remove bank-app wording, and ask for the name used for payment in separate first/last boxes. The existing backend payerName contract is preserved. Admin registration rows use compact metadata and inline payment decisions, shorter expandable notes, and tickets collapsed even when opened from a notification. A manually opened ticket drawer stays open during live updates.
+- [x] Automated checks: 105 mobile tests, 73 admin tests and 3 worker-routing tests passed; three pre-existing TODO tests remain. Mobile/admin type checks and lint passed. Expo production export, Vercel production build, iOS Release archive and release-testing export succeeded. No new dependency was added.
+- [x] Isolated browser checks at 320, 375, 390 and 430 pixels: payment fields, keyboard/dock behavior, registration submission and persistent confirmation, compact registration list, note/ticket expansion, notification destinations, unpublish cancellation/confirmation and repeated admin sign-out. No real registrations, payments, account deletion or user notifications were used.
+
+Measured on this Mac, not a physical-phone latency guarantee:
+
+| Check | Before | After | Scope |
+| --- | --- | --- | --- |
+| Warm member notification to visible announcements | 238 ms; document reloaded | 23 ms; document retained | Local emulator, same test script |
+| Repeat public website startup | 3,537 ms | 2,017 ms | One browser-context sample per version |
+| Main JS transferred on repeat startup | 681,150 bytes | 0 bytes | HTTP cache confirmed |
+| Cold public startup | 3,983 ms | 5,014 ms in final sample | Network-sensitive; follow-up samples ranged 3.3–5.6 seconds |
+| Admin notification opening | Not measured before | 968 / 955 ms | Final isolated detail/registration destinations |
+| Event edit saved acknowledgement | Not measured before | 124 ms | Isolated emulator; no photo upload |
+
+Cold remote startup is not proven faster. Shared-function cold starts and real cellular/physical-device interaction latency remain unmeasured; this change does not deploy shared backend settings or paid always-on instances. The production-signed SFVGA Preview update was installed and launched on Rahil's paired iPhone. First-install permissions and every physical notification destination still require device QA; prior user-confirmed push delivery is recorded above. Original/partner Hosting, shared backend functions/rules, and Android were not deployed.
+
+- Deployment verification: live member JavaScript and fingerprinted launch assets matched the production build byte-for-byte, immutable headers were present, and the push worker still revalidated. Live admin routes contained the unpublish confirmation, Zelle wording and shorter inline notes. Both merged preview deployments completed successfully.
