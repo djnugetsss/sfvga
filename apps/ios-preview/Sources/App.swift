@@ -6,6 +6,7 @@ import UserNotifications
 struct SFVGAPreviewApp: App {
     @UIApplicationDelegateAdaptor(PushDelegate.self) var pushDelegate
     @StateObject private var startup = StartupState()
+    @State private var requestingNotificationPermission = false
     var body: some Scene {
         WindowGroup {
             ZStack {
@@ -32,13 +33,20 @@ struct SFVGAPreviewApp: App {
             }
                 .background(startup.boundaryColor.ignoresSafeArea())
                 .ignoresSafeArea(.keyboard)
-                .task {
+                .task(id: startup.loading) {
+                    // Ask once the first screen is visible, never over the launch cover.
+                    guard !startup.loading, !startup.failed, !requestingNotificationPermission else { return }
+                    requestingNotificationPermission = true
+                    defer { requestingNotificationPermission = false }
                     let center = UNUserNotificationCenter.current()
                     let settings = await center.notificationSettings()
                     if settings.authorizationStatus == .notDetermined {
                         let allowed = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
                         if allowed { UIApplication.shared.registerForRemoteNotifications() }
                         NotificationCenter.default.post(name: .init("SFVGAPermissionChanged"), object: nil)
+                    } else if settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional {
+                        // Keep existing installations registered without showing another prompt.
+                        UIApplication.shared.registerForRemoteNotifications()
                     }
                 }
         }
