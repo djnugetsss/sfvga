@@ -11,6 +11,7 @@ import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import type { User } from '@sfvga/shared-types';
 import { getFirebaseAuth, getFirestoreDb, paymentTestMode } from '@/services/firebase';
+import { clearPreparedAdminSession } from '@/services/preparedAdminSession';
 import { notificationService } from '@/services/notificationService';
 import { ensureMemberProfile, signOutUser } from '@/services/authService';
 
@@ -55,6 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
 
       if (!user) {
+        clearPreparedAdminSession();
         ensureAttemptedForUid.current = null;
         profileSeenForUid.current = null;
         setUserProfile(null);

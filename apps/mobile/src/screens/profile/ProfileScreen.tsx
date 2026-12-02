@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,7 @@ import {
   Linking,
 } from 'react-native';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { useNavigation, type CompositeNavigationProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, type CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -28,6 +28,7 @@ import Button from '@/components/ui/Button';
 import type { ProfileStackParamList } from '@/navigation/ProfileStack';
 import type { MainTabParamList } from '@/navigation/MainTabs';
 import type { RootStackParamList } from '@/navigation/RootNavigator';
+import { prepareAdminSession } from '@/services/preparedAdminSession';
 import { useAdminAccess } from '@/hooks/useAdminAccess';
 import { ADMIN_DASHBOARD_PERMISSIONS } from '@sfvga/shared-types';
 import { toDate, formatEventDate } from '@/utils/dateFormat';
@@ -91,6 +92,10 @@ export default function ProfileScreen() {
       ),
     ),
   );
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS === 'web' && canOpenAdmin && firebaseUser?.uid) prepareAdminSession(firebaseUser.uid);
+  }, [canOpenAdmin, firebaseUser?.uid]));
+
   const adminAccessLabel = adminAccess?.isSuperAdmin
     ? adminAccess.superAdminRoleName || 'Super Admin'
     : (adminAccess?.organizationRole?.name ??

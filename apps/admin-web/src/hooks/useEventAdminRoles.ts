@@ -47,7 +47,14 @@ export function useEventAdminRoleMutations(eventId: string) {
   return {
     createRole: useMutation({
       mutationFn: (input: EventAdminRoleCreateInput) => functionsClient.eventRoles.create(input),
-      onSuccess: refresh,
+      onSuccess: ({ roleId }, input) => {
+        queryClient.setQueryData<EventRolesResult>(queryKey, current => current ? {
+          ...current,
+          roles: [...current.roles, { ...input, id: roleId, eventId, active: true, system: false,
+            createdBy: getFirebaseAuth().currentUser?.uid ?? '', createdAt: Timestamp.now(), updatedAt: Timestamp.now() } as EventAdminRoleDefinition],
+        } : current);
+        refresh();
+      },
     }),
     ensureTicketScanner: useMutation({
       mutationFn: () => functionsClient.eventRoles.ensureTicketScanner(eventId),
@@ -55,11 +62,22 @@ export function useEventAdminRoleMutations(eventId: string) {
     }),
     updateRole: useMutation({
       mutationFn: (input: EventAdminRoleUpdateInput) => functionsClient.eventRoles.update(input),
-      onSuccess: refresh,
+      onSuccess: (_result, { roleId, ...patch }) => {
+        queryClient.setQueryData<EventRolesResult>(queryKey, current => current ? {
+          ...current, roles: current.roles.map(role => role.id === roleId ? { ...role, ...patch } : role),
+        } : current);
+        refresh();
+      },
     }),
     deleteRole: useMutation({
       mutationFn: (roleId: string) => functionsClient.eventRoles.delete(eventId, roleId),
-      onSuccess: refresh,
+      onSuccess: (_result, roleId) => {
+        queryClient.setQueryData<EventRolesResult>(queryKey, current => current ? {
+          roles: current.roles.filter(role => role.id !== roleId),
+          grants: current.grants.filter(grant => grant.roleDefinitionId !== roleId),
+        } : current);
+        refresh();
+      },
     }),
     assignRole: useMutation({
       mutationFn: (input: EventAdminRoleAssignInput) => functionsClient.eventRoles.assign(input),

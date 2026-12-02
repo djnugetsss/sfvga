@@ -8,13 +8,26 @@ import type {
   EventAdminRoleUpdateInput,
 } from '@sfvga/shared-validation';
 import type { AdminAccessSummary, AdminRoleDefinition } from '@sfvga/shared-types';
-import { getFirebaseFunctions } from './firebase';
+import { getFirebaseAuth, getFirebaseFunctions } from './firebase';
 
 function call<TRequest, TResponse>(name: string, data: TRequest): Promise<TResponse> {
   return httpsCallable<TRequest, TResponse>(
     getFirebaseFunctions(),
     name,
   )(data).then((result) => result.data);
+}
+
+let accessRequest: { uid: string; promise: Promise<AdminAccessSummary> } | undefined;
+function currentAdminAccess() {
+  const uid = getFirebaseAuth().currentUser?.uid;
+  if (uid && accessRequest?.uid === uid) return accessRequest.promise;
+  const promise = call<Record<string, never>, AdminAccessSummary>('auth_getAdminAccess', {});
+  if (!uid) return promise;
+  const entry = { uid, promise };
+  accessRequest = entry;
+  const clear = () => { if (accessRequest === entry) accessRequest = undefined; };
+  void promise.then(clear, clear);
+  return promise;
 }
 
 export interface AdminMemberSummary {
@@ -33,8 +46,7 @@ export interface AdminMemberSummary {
 export const functionsClient = {
   call,
   auth: {
-    getAdminAccess: () =>
-      call<Record<string, never>, AdminAccessSummary>('auth_getAdminAccess', {}),
+    getAdminAccess: currentAdminAccess,
   },
   adminRoles: {
     list: () => call<Record<string, never>, AdminRoleDefinition[]>('adminRoles_list', {}),

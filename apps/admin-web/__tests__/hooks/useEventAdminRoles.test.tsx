@@ -11,7 +11,7 @@ import { functionsClient } from '@/services/functionsClient';
 
 jest.mock('@/services/functionsClient', () => ({
   functionsClient: {
-    eventRoles: { assign: jest.fn() },
+    eventRoles: { assign: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
   },
 }));
 jest.mock('firebase/firestore', () => ({
@@ -86,5 +86,22 @@ it('finishes a staff assignment without waiting for the role list to re-download
   ).toBe('member-1');
   // The background Firestore refresh can still be unresolved when the action is done.
   await waitFor(() => expect(getDocs).toHaveBeenCalledTimes(2));
+  client.clear();
+});
+
+it('shows acknowledged event role edits while its background refresh is pending', async () => {
+  const client = new QueryClient();
+  client.setQueryData(['admin', 'eventRoles', 'event-1'], { roles: [], grants: [] });
+  jest.spyOn(client, 'invalidateQueries').mockReturnValue(new Promise(() => {}));
+  jest.mocked(functionsClient.eventRoles.create).mockResolvedValue({ roleId: 'custom' });
+  jest.mocked(functionsClient.eventRoles.update).mockResolvedValue({ success: true });
+  jest.mocked(functionsClient.eventRoles.delete).mockResolvedValue({ success: true, revokedAssignments: 0 });
+  const { result } = renderHook(() => useEventAdminRoleMutations('event-1'), { wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  await act(async () => { await result.current.createRole.mutateAsync({ eventId: 'event-1', name: 'Entry team', permissions: ['tickets.scan'] }); });
+  expect(client.getQueryData(['admin', 'eventRoles', 'event-1'])).toMatchObject({ roles: [{ id: 'custom', name: 'Entry team' }] });
+  await act(async () => { await result.current.updateRole.mutateAsync({ eventId: 'event-1', roleId: 'custom', name: 'Entry staff' }); });
+  expect(client.getQueryData(['admin', 'eventRoles', 'event-1'])).toMatchObject({ roles: [{ name: 'Entry staff' }] });
+  await act(async () => { await result.current.deleteRole.mutateAsync('custom'); });
+  expect(client.getQueryData(['admin', 'eventRoles', 'event-1'])).toMatchObject({ roles: [] });
   client.clear();
 });

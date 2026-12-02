@@ -5,10 +5,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { GrantAdminControl } from '@/components/members/GrantAdminControl';
 import { functionsClient } from '@/services/functionsClient';
 
+const mockSetQueries = jest.fn();
 const mockInvalidate = jest.fn().mockResolvedValue(undefined);
 
 jest.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
+  useQueryClient: () => ({ invalidateQueries: mockInvalidate, setQueriesData: mockSetQueries }),
 }));
 jest.mock('@/services/functionsClient', () => ({
   functionsClient: {
@@ -107,3 +108,14 @@ it('does not let a President remove their own access', () => {
 });
 
 it('locks a President member for a delegated manager', () => { mockAccess.isSuperAdmin = false; render(<GrantAdminControl uid="president" currentRoleId={null} roles={roles} isSuperAdmin />); expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(true); expect((screen.getByRole('button', {name: 'Revoke'}) as HTMLButtonElement).disabled).toBe(true); });
+
+it('releases the role control after server acknowledgement even while the directory refresh is pending', async () => {
+  mockInvalidate.mockReturnValueOnce(new Promise(() => {}));
+  render(<GrantAdminControl uid="member-1" currentRoleId={null} roles={roles} isSuperAdmin={false} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Grant' }));
+  await waitFor(() => expect(screen.getByText('Access saved')).toBeTruthy());
+  await waitFor(() => expect((screen.getByRole('combobox', { name: 'Admin role' }) as HTMLSelectElement).disabled).toBe(false));
+  expect(mockSetQueries).toHaveBeenCalled();
+  const update = mockSetQueries.mock.calls.at(-1)[1];
+  expect(update([{ uid: 'member-1', organizationRoleId: null, isSuperAdmin: false }, { uid: 'other' }])).toEqual([{ uid: 'member-1', organizationRoleId: 'events-admin', isSuperAdmin: false }, { uid: 'other' }]);
+});

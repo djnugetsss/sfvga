@@ -4,6 +4,7 @@ import { useAdminAuth } from '@/hooks/useAdminAuth';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AdminRoleDefinition } from '@sfvga/shared-types';
+import type { AdminMemberSummary } from '@/services/functionsClient';
 import { functionsClient } from '@/services/functionsClient';
 import { Select } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/Button';
@@ -46,7 +47,12 @@ export function GrantAdminControl({
     () => setRoleId(isSuperAdmin ? SUPER_ADMIN_OPTION : (currentRoleId ?? firstRoleId)),
     [currentRoleId, firstRoleId, isSuperAdmin],
   );
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin', 'members'] });
+  const refresh = () => { void queryClient.invalidateQueries({ queryKey: ['admin', 'members'] }); };
+  const updateSavedAccess = (patch: Partial<AdminMemberSummary>) => {
+    queryClient.setQueriesData<AdminMemberSummary[]>({ queryKey: ['admin', 'members'] }, (members) =>
+      members?.map(member => member.uid === uid ? { ...member, ...patch } : member));
+    refresh();
+  };
 
   const apply = async () => {
     if (!roleId || roleId === SUPER_ADMIN_OPTION) return;
@@ -60,10 +66,10 @@ export function GrantAdminControl({
         setConfirmChangeSuper(false);
       }
       setMessage('Access saved');
-      await refresh();
+      updateSavedAccess({ organizationRoleId: roleId, isSuperAdmin: false });
     } catch {
       setError('Could not finish changing access. Check the current role and try again.');
-      await refresh();
+      refresh();
     } finally {
       setBusy(false);
     }
@@ -76,7 +82,7 @@ export function GrantAdminControl({
       await functionsClient.adminRoles.revoke(uid);
       setConfirmRevoke(false);
       setMessage('Access revoked');
-      await refresh();
+      updateSavedAccess({ organizationRoleId: null });
     } catch {
       setError('Failed to revoke access');
     } finally {
@@ -92,10 +98,10 @@ export function GrantAdminControl({
       if (currentRoleId) await functionsClient.adminRoles.revoke(uid);
       setConfirmSuper(false);
       setMessage('President access granted');
-      await refresh();
+      updateSavedAccess({ organizationRoleId: null, isSuperAdmin: true });
     } catch {
       setError('Could not finish changing access. Check the current role and try again.');
-      await refresh();
+      refresh();
     } finally {
       setBusy(false);
     }
@@ -110,10 +116,10 @@ export function GrantAdminControl({
       await functionsClient.adminRoles.revokeSuperAdmin(uid);
       setConfirmRevokeSuper(false);
       setMessage('President access revoked');
-      await refresh();
+      updateSavedAccess({ organizationRoleId: null, isSuperAdmin: false });
     } catch {
       setError('Failed to revoke President access');
-      await refresh();
+      refresh();
     } finally {
       setBusy(false);
     }

@@ -1,0 +1,25 @@
+import { functionsClient } from '@/services/functionsClient';
+import { httpsCallable } from 'firebase/functions';
+jest.mock('firebase/functions', () => ({ httpsCallable: jest.fn() }));
+let mockUid = 'one';
+jest.mock('@/services/firebase', () => ({ getFirebaseAuth: () => ({ currentUser: { uid: mockUid } }), getFirebaseFunctions: jest.fn() }));
+it('shares overlapping access checks but never caches completed authorization or shares across accounts', async () => {
+  const pending = [] as ((value: unknown) => void)[];
+  const call = jest.fn(() => new Promise(resolve => pending.push(resolve)));
+  jest.mocked(httpsCallable).mockReturnValue(call as never);
+  const first = functionsClient.auth.getAdminAccess();
+  const same = functionsClient.auth.getAdminAccess();
+  expect(same).toBe(first);
+  expect(call).toHaveBeenCalledTimes(1);
+  mockUid = 'two';
+  const other = functionsClient.auth.getAdminAccess();
+  expect(other).not.toBe(first);
+  expect(call).toHaveBeenCalledTimes(2);
+  pending[0]({ data: { isSuperAdmin: true } });
+  pending[1]({ data: { isSuperAdmin: false } });
+  await Promise.all([first, same, other]);
+  const fresh = functionsClient.auth.getAdminAccess();
+  expect(call).toHaveBeenCalledTimes(3);
+  pending[2]({ data: { isSuperAdmin: false } });
+  await fresh;
+});

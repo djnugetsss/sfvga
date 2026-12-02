@@ -80,34 +80,39 @@ export async function resolveAdminAccess(
     db.doc(`organizationAdminGrants/${uid}`).get(),
     db.collectionGroup('roles').where('userId', '==', uid).get(),
   ]);
-  const superAdminRoleName = isSuperAdmin
-    ? String((await db.doc('adminRoleDefinitions/super-admin').get()).data()?.name || 'Super Admin')
-    : undefined;
-  let organizationRole: AdminAccessSummary['organizationRole'] = null;
+  // Role display names, organization permissions and event access are independent
+  // once the current user's grants are known. Do not serialize these reads.
+  const superAdminRoleNamePromise = isSuperAdmin
+    ? db.doc('adminRoleDefinitions/super-admin').get().then(snapshot => String(snapshot.data()?.name || 'Super Admin'))
+    : Promise.resolve(undefined);
+  const organizationRolePromise = (async () => {
+    let organizationRole: AdminAccessSummary['organizationRole'] = null;
 
-  if (grantSnap.exists) {
-    const grant = grantSnap.data() as OrganizationAdminGrant;
-    const roleSnap = await db.doc(`adminRoleDefinitions/${grant.roleId}`).get();
-    if (roleSnap.exists) {
-      const role = { id: roleSnap.id, ...roleSnap.data() } as AdminRoleDefinition;
-      if (role.active && !role.deletedAt) {
-        organizationRole = { id: role.id, name: role.name, permissions: role.permissions };
+    if (grantSnap.exists) {
+      const grant = grantSnap.data() as OrganizationAdminGrant;
+      const roleSnap = await db.doc(`adminRoleDefinitions/${grant.roleId}`).get();
+      if (roleSnap.exists) {
+        const role = { id: roleSnap.id, ...roleSnap.data() } as AdminRoleDefinition;
+        if (role.active && !role.deletedAt) {
+          organizationRole = { id: role.id, name: role.name, permissions: role.permissions };
+        }
+      }
+    } else if (token?.role === 'admin' && typeof token.adminLevel === 'string' && !isSuperAdmin) {
+      const permissions = LEGACY_PERMISSIONS[token.adminLevel];
+      if (permissions) {
+        organizationRole = {
+          id: `legacy-${token.adminLevel}`,
+          name: `${token.adminLevel} admin`,
+          permissions,
+        };
       }
     }
-  } else if (token?.role === 'admin' && typeof token.adminLevel === 'string' && !isSuperAdmin) {
-    const permissions = LEGACY_PERMISSIONS[token.adminLevel];
-    if (permissions) {
-      organizationRole = {
-        id: `legacy-${token.adminLevel}`,
-        name: `${token.adminLevel} admin`,
-        permissions,
-      };
-    }
-  }
+
+    return organizationRole;
+  })();
 
   const now = Date.now();
-  const eventAccess = (
-    await Promise.all(
+  const eventAccessPromise = Promise.all(
       grants.docs.map(async (grantDoc): Promise<EventAdminAccessSummary | null> => {
         const eventRef = grantDoc.ref.parent.parent;
         if (!eventRef || eventRef.parent.id !== 'events') return null;
@@ -138,9 +143,11 @@ export async function resolveAdminAccess(
           expiresAt: grant.expiresAt,
         };
       }),
-    )
-  ).filter((entry): entry is EventAdminAccessSummary => entry !== null);
+    ).then(entries => entries.filter((entry): entry is EventAdminAccessSummary => entry !== null));
 
+  const [superAdminRoleName, organizationRole, eventAccess] = await Promise.all([
+    superAdminRoleNamePromise, organizationRolePromise, eventAccessPromise,
+  ]);
   return { isSuperAdmin, superAdminRoleName, organizationRole, eventAccess };
 }
 

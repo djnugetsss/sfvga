@@ -10,6 +10,7 @@ import { hasCapability, hasEventPermission, adminAccessLabel, type Capability } 
 import { isTrustedAdminSessionMessage } from '@/lib/adminSessionMessages';
 import { isEmbeddedInMemberApp, notifyMemberAppClosed } from '@/lib/adminAppReturn';
 import { AdminNotifications } from '@/components/notifications/AdminNotifications';
+import { functionsClient } from '@/services/functionsClient';
 import { fetchAdminRoles } from '@/hooks/useAdminRoles';
 
 interface NavItem {
@@ -149,6 +150,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       staleTime: 5 * 60_000,
     });
   }, [access?.isSuperAdmin, queryClient]);
+
+  const canViewMembers = hasCapability(access, 'members');
+  useEffect(() => {
+    if (!canViewMembers) return;
+    router.prefetch('/members');
+    void queryClient.prefetchQuery({
+      queryKey: ['admin', 'members', 'organization'],
+      queryFn: () => functionsClient.members.list(),
+      staleTime: 5 * 60_000,
+    });
+  }, [canViewMembers, queryClient, router]);
 
   const handleSignOut = async () => {
     if (signingOut) return;

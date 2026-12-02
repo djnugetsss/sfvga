@@ -4,7 +4,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '@/providers/ThemeProvider';
 import type { RootStackParamList } from '@/navigation/RootNavigator';
-import { functionsClient } from '@/services/functionsClient';
+import { takeAdminSession } from '@/services/preparedAdminSession';
 import { AdminOpeningScreen } from '@/components/ui/AdminOpeningScreen';
 import {
   ADMIN_SESSION,
@@ -64,8 +64,7 @@ export default function AdminDashboardScreen() {
     sessionFinished.current = false;
     frameReady.current = false;
     setCustomToken(null); setLoading(true); setLoadError(null);
-    functionsClient.auth
-      .createAdminSession()
+    takeAdminSession()
       .then((result) => { if (active) setCustomToken(result.customToken); })
       .catch(() => {
         if (!active) return;

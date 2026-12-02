@@ -5,7 +5,7 @@ import { ThemeProvider } from '@/providers/ThemeProvider';
 import { functionsClient } from '@/services/functionsClient';
 import { signOutUser } from '@/services/authService';
 
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }) }));
+jest.mock('@react-navigation/native', () => ({ useFocusEffect: jest.fn(), useNavigation: () => ({ navigate: jest.fn() }) }));
 jest.mock('firebase/firestore', () => ({
   doc: jest.fn(),
   serverTimestamp: jest.fn(),
