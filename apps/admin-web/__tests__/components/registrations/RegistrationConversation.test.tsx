@@ -1,0 +1,21 @@
+import React from 'react';
+import { act, render } from '@testing-library/react';
+import { onSnapshot } from 'firebase/firestore';
+import { RegistrationConversation } from '@/components/registrations/RegistrationConversation';
+import { functionsClient } from '@/services/functionsClient';
+jest.mock('@/hooks/useAdminAuth', () => ({ useAdminAuth: () => ({ firebaseUser: { uid: 'admin' } }) }));
+jest.mock('firebase/firestore', () => ({ collection: jest.fn(), query: jest.fn(), orderBy: jest.fn(), onSnapshot: jest.fn(() => jest.fn()) }));
+jest.mock('@/services/firebase', () => ({ getFirestoreDb: jest.fn() }));
+jest.mock('@/services/functionsClient', () => ({ functionsClient: { call: jest.fn().mockResolvedValue({}) } }));
+beforeEach(() => { Object.defineProperty(crypto, 'randomUUID', { configurable: true, value: () => 'test-only-request' }); });
+it('does not mark its own replies read or repeat receipts for the same member message', () => {
+  render(<RegistrationConversation eventId="e" registration={{ id: 'r', workflowVersion: 1 } as any} />);
+  const receive = jest.mocked(onSnapshot).mock.calls[0][1] as (snap: unknown) => void;
+  const emit = (id: string, senderRole: string) => act(() => receive({ docs: [{ id, data: () => ({ body: 'Test message', senderRole }) }] }));
+  emit('one', 'organizer');
+  expect(jest.mocked(functionsClient.call).mock.calls.filter(([name]) => name === 'registrations_markMessagesRead')).toHaveLength(0);
+  emit('two', 'member'); emit('two', 'member');
+  expect(jest.mocked(functionsClient.call).mock.calls.filter(([name]) => name === 'registrations_markMessagesRead')).toHaveLength(1);
+  emit('three', 'member');
+  expect(jest.mocked(functionsClient.call).mock.calls.filter(([name]) => name === 'registrations_markMessagesRead')).toHaveLength(2);
+});

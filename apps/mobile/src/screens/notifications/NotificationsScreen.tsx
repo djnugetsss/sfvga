@@ -71,7 +71,7 @@ export default function NotificationsScreen() {
         return;
       }
       if (item.type === 'registration_message' && item.eventId) {
-        navigation.navigate('Main', { screen: 'Messages', params: { eventId: item.eventId } });
+        navigation.navigate('Main', { screen: 'Messages', params: { eventId: item.eventId, registrationId: item.registrationId } });
         return;
       }
       if (item.eventId) {

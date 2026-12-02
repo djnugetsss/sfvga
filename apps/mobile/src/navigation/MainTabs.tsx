@@ -32,7 +32,7 @@ export type MainTabParamList = {
   // NavigatorScreenParams lets other tabs deep-link into a stack
   // (e.g. Home's "What's Next" card → EventDetail, or Registration → FamilyMembers).
   Events: NavigatorScreenParams<EventStackParamList>;
-  Messages: { eventId?: string } | undefined;
+  Messages: { eventId?: string; registrationId?: string } | undefined;
   // Optional focusEventId pins that event's tickets to the top (still shows all others).
   // Cleared when leaving the Tickets tab so a later visit uses normal date order.
   Tickets: { focusEventId?: string } | undefined;

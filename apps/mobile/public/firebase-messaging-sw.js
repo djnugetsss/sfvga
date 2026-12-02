@@ -12,7 +12,7 @@ function notificationTarget(data) {
     return `/announcements${query ? `?${query}` : ''}`;
   }
   if (type === 'registration_confirmed' && event) return `/tickets?focusEventId=${event}`;
-  if (type === 'registration_message' && event) return `/messages?eventId=${event}`;
+  if (type === 'registration_message' && event) return `/messages?eventId=${event}${data?.registrationId ? `&registrationId=${encodeURIComponent(data.registrationId)}` : ''}`;
   if (type === 'payment' && event) return `/events/${event}/register`;
   if (type === 'role_assigned' && !event) return '/admin';
   if (event) return `/events/${event}`;

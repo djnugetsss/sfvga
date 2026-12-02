@@ -6,7 +6,7 @@ import { ThemeProvider } from '@/providers/ThemeProvider';
 const mockTabPress = { current: (() => {}) as () => void };
 const mockSetParams = jest.fn();
 const mockNavigation = { navigate: jest.fn(), setParams: mockSetParams, addListener: (_event: string, callback: () => void) => { mockTabPress.current = callback; return () => {}; } };
-const mockRouteParams: { current: { eventId: string } | undefined } = { current: undefined };
+const mockRouteParams: { current: { eventId: string; registrationId?: string } | undefined } = { current: undefined };
 jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: mockRouteParams.current }),
   useNavigation: () => mockNavigation,
@@ -44,9 +44,9 @@ jest.mock('@/hooks/useEventList', () => ({
   }),
 }));
 jest.mock('@/components/events/RegistrationConversation', () => ({
-  RegistrationConversation: ({ eventId }: { eventId: string }) => {
+  RegistrationConversation: ({ eventId, registrationId }: { eventId: string; registrationId: string }) => {
     const Text = require('react-native').Text;
-    return <Text>{`Chat ${eventId}`}</Text>;
+    return <><Text>{`Chat ${eventId}`}</Text><Text>{` registration ${registrationId}`}</Text></>;
   },
 }));
 jest.mock('@/components/ui/AppIcon', () => ({ AppIcon: () => null }));
@@ -91,6 +91,17 @@ it('returns to the inbox when the Messages bottom tab is pressed again', () => {
   expect(screen.getByText('Chat e1')).toBeTruthy();
   act(() => mockTabPress.current());
   expect(screen.queryByText('Chat e1')).toBeNull();
-  expect(mockSetParams).toHaveBeenCalledWith({ eventId: undefined });
+  expect(mockSetParams).toHaveBeenCalledWith({ eventId: undefined, registrationId: undefined });
   expect(screen.getByText('Conversations for current events')).toBeTruthy();
+});
+
+it('opens the exact registration supplied by a notification and refuses a different one', () => {
+  mockRouteParams.current = { eventId: 'e1', registrationId: 'r1' };
+  const screen = render(<ThemeProvider><MessagesScreen /></ThemeProvider>);
+  expect(screen.getByText(' registration r1')).toBeTruthy();
+  mockRouteParams.current = { eventId: 'e1', registrationId: 'another-registration' };
+  screen.rerender(<ThemeProvider><MessagesScreen /></ThemeProvider>);
+  expect(screen.queryByText(' registration r1')).toBeNull();
+  expect(screen.getByText('Couldn’t open this conversation')).toBeTruthy();
+  mockRouteParams.current = undefined;
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SafeAreaView, ScrollView, Text, View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -19,14 +19,20 @@ import type { MainTabParamList } from '@/navigation/MainTabs';
 
 export default function MessagesScreen() {
   const { colors, typography, spacing } = useTheme();
+  const conversationScroll = useRef<ScrollView>(null);
+  const followLatest = useRef(true);
+  const revealLatest = useCallback((initial: boolean) => {
+    if (initial || followLatest.current) requestAnimationFrame(() => conversationScroll.current?.scrollToEnd({ animated: false }));
+  }, []);
   const route = useRoute<RouteProp<MainTabParamList, 'Messages'>>();
   const navigation = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
   const { data: registrations = [], isLoading: loadingRegistrations } = useMyRegistrations();
+  const linkedQuery = useMyRegistrations(route.params?.eventId);
   const { data: upcoming = [], isLoading: loadingUpcoming } = useEventList('upcoming');
   const [selected, setSelected] = useState<string | null>(route.params?.eventId ?? null);
   useEffect(() => navigation.addListener('tabPress', () => {
     setSelected(null);
-    navigation.setParams({ eventId: undefined });
+    navigation.setParams({ eventId: undefined, registrationId: undefined });
   }), [navigation]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -47,7 +53,7 @@ export default function MessagesScreen() {
   );
   useEffect(() => {
     if (route.params?.eventId) setSelected(route.params.eventId);
-  }, [route.params?.eventId]);
+  }, [route.params]);
   const conversations = [...registrations]
     .filter((registration) => eventNames.has(registration.eventId))
     .sort(
@@ -58,7 +64,10 @@ export default function MessagesScreen() {
     );
   // Past events stay out of the inbox, but a direct link from an existing
   // registration can still open its payment conversation for reconciliation.
-  const active = registrations.find((registration) => registration.eventId === selected);
+  const linked = selected === route.params?.eventId;
+  const candidates = linked ? (linkedQuery.data ?? []) : registrations;
+  const active = candidates.find((registration) => registration.eventId === selected &&
+    (!linked || !route.params?.registrationId || registration.id === route.params.registrationId));
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
@@ -84,6 +93,12 @@ export default function MessagesScreen() {
         </AnimatedScreen>
       </View>
       <ScrollView
+        ref={conversationScroll}
+        onScroll={({ nativeEvent }) => {
+          const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+          followLatest.current = contentSize.height - contentOffset.y - layoutMeasurement.height < 120;
+        }}
+        scrollEventThrottle={32}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           width: '100%',
@@ -97,13 +112,14 @@ export default function MessagesScreen() {
         {active ? (
           <View style={{ gap: spacing.md }}>
             <View style={{ alignSelf: 'flex-start' }}>
-              <Button title="Back to messages" variant="text" onPress={() => { setSelected(null); navigation.setParams({ eventId: undefined }); }} />
+              <Button title="Back to messages" variant="text" onPress={() => { setSelected(null); navigation.setParams({ eventId: undefined, registrationId: undefined }); }} />
             </View>
             <RegistrationConversation
               key={`${active.eventId}:${active.id}`}
               eventId={active.eventId}
               registrationId={active.id}
               showIntro={false}
+              onNewMessage={revealLatest}
             />
             <Button
             title={active.totalAmount > 0 ? 'View registration & payment' : 'View registration'}
@@ -116,11 +132,17 @@ export default function MessagesScreen() {
               }
             />
           </View>
-        ) : loadingRegistrations || loadingUpcoming ? (
+        ) : (linked && linkedQuery.isLoading) || loadingRegistrations || loadingUpcoming ? (
           <View accessibilityLabel="Loading conversations">
             <ConversationRowSkeleton />
             <ConversationRowSkeleton />
             <ConversationRowSkeleton />
+          </View>
+        ) : linked && !active ? (
+          <View style={{ gap: spacing.md }}>
+            <EmptyState icon="chatbubbles-outline" title="Couldn’t open this conversation" message="Try reconnecting to load the message." />
+            <Button title="Retry conversation" onPress={() => { void linkedQuery.refetch(); }} />
+            <Button title="Back to messages" variant="text" onPress={() => { setSelected(null); navigation.setParams({ eventId: undefined, registrationId: undefined }); }} />
           </View>
         ) : conversations.length === 0 ? (
           <EmptyState
@@ -154,7 +176,7 @@ export default function MessagesScreen() {
                   </Text>
                 ) : null}
                 <MotionPressable
-                  onPress={() => setSelected(registration.eventId)}
+                  onPress={() => { setSelected(registration.eventId); navigation.setParams({ eventId: undefined, registrationId: undefined }); }}
                   accessibilityRole="button"
                   accessibilityLabel={`${eventNames.get(registration.eventId)} messages${registration.memberUnread ? ', unread' : ''}`}
                   pressedScale={0.985}

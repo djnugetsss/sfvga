@@ -1,4 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { listenForConversationWakeup } from '@/utils/conversationWakeup';
 import { Text, View } from 'react-native';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 import type { RegistrationMessage } from '@sfvga/shared-types';
@@ -16,13 +18,23 @@ export function RegistrationConversation({
   eventId,
   registrationId,
   showIntro = true,
+  onNewMessage,
 }: {
   eventId: string;
   registrationId: string;
   showIntro?: boolean;
+  onNewMessage?: (initial: boolean) => void;
 }) {
   const { typography, colors, spacing } = useTheme();
   const [messages, setMessages] = useState<RegistrationMessage[]>([]);
+  const latestMessageId = messages[messages.length - 1]?.id;
+  const lastDisplayedMessage = useRef<string>();
+  useEffect(() => {
+    if (!latestMessageId || lastDisplayedMessage.current === latestMessageId) return;
+    const initial = lastDisplayedMessage.current === undefined;
+    lastDisplayedMessage.current = latestMessageId;
+    onNewMessage?.(initial);
+  }, [latestMessageId, onNewMessage]);
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -33,6 +45,7 @@ export function RegistrationConversation({
     requestId: string;
     sent: boolean;
   } | null>(null);
+  const lastReadMessage = useRef<string>();
   const pending = useRef<{ body: string; requestId: string }>();
   useEffect(() => {
     // Warm the authenticated message endpoint while the member reads the thread.
@@ -45,9 +58,15 @@ export function RegistrationConversation({
       })
       .catch(() => undefined);
   }, [eventId, registrationId]);
-  useEffect(
-    () =>
-      onSnapshot(
+  const retryMessages = useRef<() => void>();
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    let generation = 0;
+    let stop: (() => void) | undefined;
+    const connect = () => {
+      stop?.();
+      const version = ++generation;
+      stop = onSnapshot(
         query(
           collection(
             getFirestoreDb(),
@@ -60,30 +79,42 @@ export function RegistrationConversation({
           orderBy('createdAt'),
         ),
         (snap) => {
+          if (!active || version !== generation || (snap.empty && snap.metadata.fromCache)) return;
           setLoading(false);
+          setError('');
           setMessages(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as RegistrationMessage));
           setOutgoing((current) =>
             current && snap.docs.some((doc) => doc.id === current.requestId) ? null : current,
           );
-          if (snap.docs.length)
+          const latest = snap.docs[snap.docs.length - 1];
+          const readKey = latest ? `${eventId}/${registrationId}/${latest.id}` : '';
+          if (latest && latest.data().senderRole !== 'member' && lastReadMessage.current !== readKey) {
+            lastReadMessage.current = readKey;
             void functionsClient
               .call('registrations_markMessagesRead', {
                 eventId,
                 registrationId,
                 requestId: paymentRequestId(),
-                lastMessageId: snap.docs[snap.docs.length - 1].id,
+                lastMessageId: latest.id,
               })
-              .catch(() =>
-                setError('Could not mark messages as read. Reopen this conversation to retry.'),
-              );
+              .catch(() => {
+                if (lastReadMessage.current === readKey) lastReadMessage.current = undefined;
+                if (active && version === generation) setError('Could not mark messages as read. Retry to reconnect.');
+              });
+          }
         },
         (e) => {
+          if (!active || version !== generation) return;
           setLoading(false);
           setError(e.message);
         },
-      ),
-    [eventId, registrationId],
-  );
+      );
+    };
+    retryMessages.current = connect;
+    connect();
+    const stopWakeup = listenForConversationWakeup(eventId, registrationId, connect);
+    return () => { active = false; generation++; retryMessages.current = undefined; stopWakeup(); stop?.(); };
+  }, [eventId, registrationId]));
   async function send() {
     if (!body.trim() || busy) return;
     if (pending.current?.body !== body.trim())
@@ -220,6 +251,7 @@ export function RegistrationConversation({
           {error}
         </Text>
       ) : null}
+      {error ? <Button title="Retry messages" variant="secondary" onPress={() => retryMessages.current?.()} /> : null}
     </Card>
   );
 }

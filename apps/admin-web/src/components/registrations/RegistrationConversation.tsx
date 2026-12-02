@@ -45,6 +45,7 @@ export function RegistrationConversation({
   const [explanation, setExplanation] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const lastReadMessage = useRef<string>();
   const pending = useRef<{ payload: string; requestId: string }>();
   useEffect(() => {
     // Prepare the endpoint before the organizer presses Send. This is read-only.
@@ -77,18 +78,23 @@ export function RegistrationConversation({
           setOutgoing((current) =>
             current && snap.docs.some((doc) => doc.id === current.requestId) ? null : current,
           );
-          if (snap.docs.length)
+          const latest = snap.docs[snap.docs.length - 1];
+          const readKey = latest ? `${eventId}/${registrationId}/${latest.id}` : '';
+          if (latest && latest.data().senderRole !== 'organizer' && lastReadMessage.current !== readKey) {
+            lastReadMessage.current = readKey;
             void functionsClient
               .call('registrations_markMessagesRead', {
                 audience: 'admin',
                 eventId,
                 registrationId,
                 requestId: crypto.randomUUID(),
-                lastMessageId: snap.docs[snap.docs.length - 1].id,
+                lastMessageId: latest.id,
               })
-              .catch(() =>
-                setError('Could not mark messages as read. Reopen this conversation to retry.'),
-              );
+              .catch(() => {
+                if (lastReadMessage.current === readKey) lastReadMessage.current = undefined;
+                setError('Could not mark messages as read. Reopen this conversation to retry.');
+              });
+          }
         },
         (e) => {
           setLoading(false);

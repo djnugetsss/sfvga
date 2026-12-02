@@ -10,3 +10,7 @@ it('keeps untrusted identifiers inside their path segment', () => {
   expect(notificationTarget({eventId:'https://evil.test/x'})).toBe('/events/https%3A%2F%2Fevil.test%2Fx');
   expect(notificationTarget(undefined)).toBe('/notifications');
 });
+
+it('opens the exact member conversation from its notification', () => {
+  expect(notificationTarget({ type: 'registration_message', eventId: 'event', registrationId: 'reg/one' })).toBe('/messages?eventId=event&registrationId=reg%2Fone');
+});
