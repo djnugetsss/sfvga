@@ -72,33 +72,56 @@ final class StartupState: ObservableObject {
 
 /// Paint every native fallback surface together, without implicit color animations.
 final class PreviewWebView: WKWebView {
-    private var dimmedBoundary = false
+    private var topBoundary = UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
+    private var bottomBoundary = UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
+    private let boundaryLayer = CAGradientLayer()
 
-    func applyBoundary(dimmed: Bool) {
-        dimmedBoundary = dimmed
-        let color = dimmed
+    private func boundaryColor(_ hex: String?) -> UIColor? {
+        guard let hex, hex.count == 7, hex.first == "#", let value = UInt(hex.dropFirst(), radix: 16) else { return nil }
+        return UIColor(red: CGFloat((value >> 16) & 255) / 255,
+                       green: CGFloat((value >> 8) & 255) / 255,
+                       blue: CGFloat(value & 255) / 255, alpha: 1)
+    }
+
+    func applyBoundary(dimmed: Bool, top: String? = nil, bottom: String? = nil) {
+        let fallback = dimmed
             ? UIColor(red: 174 / 255, green: 159 / 255, blue: 148 / 255, alpha: 1)
             : UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
+        topBoundary = boundaryColor(top) ?? fallback
+        bottomBoundary = boundaryColor(bottom) ?? fallback
+        refreshBoundary()
+    }
+
+    func refreshBoundary() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         UIView.performWithoutAnimation {
-            backgroundColor = color
-            underPageBackgroundColor = color
-            scrollView.backgroundColor = color
-            window?.backgroundColor = color
-            window?.rootViewController?.viewIfLoaded?.backgroundColor = color
+            backgroundColor = topBoundary
+            underPageBackgroundColor = bottomBoundary
+            scrollView.backgroundColor = bottomBoundary
+            window?.backgroundColor = topBoundary
+            if let root = window?.rootViewController?.viewIfLoaded {
+                root.backgroundColor = topBoundary
+                if boundaryLayer.superlayer !== root.layer {
+                    boundaryLayer.removeFromSuperlayer()
+                    root.layer.insertSublayer(boundaryLayer, at: 0)
+                }
+                boundaryLayer.frame = root.bounds
+                boundaryLayer.colors = [topBoundary.cgColor, topBoundary.cgColor, bottomBoundary.cgColor, bottomBoundary.cgColor]
+                boundaryLayer.locations = [0, 0.5, 0.5, 1]
+            }
         }
         CATransaction.commit()
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        applyBoundary(dimmed: dimmedBoundary)
+        refreshBoundary()
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        applyBoundary(dimmed: dimmedBoundary)
+        refreshBoundary()
     }
 }
 
@@ -160,7 +183,7 @@ struct Browser: UIViewRepresentable {
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
-        (view as? PreviewWebView)?.applyBoundary(dimmed: startup.dimmed)
+        (view as? PreviewWebView)?.refreshBoundary()
     }
 
     class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, UIGestureRecognizerDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
@@ -219,7 +242,7 @@ struct Browser: UIViewRepresentable {
             guard message.frameInfo.isMainFrame,
                   message.frameInfo.securityOrigin.host == "sfvga-cabe6-merged-preview.web.app" else { return }
             if message.name == "sfvgaAppearance", let data = message.body as? [String: Any], let dimmed = data["dimmed"] as? Bool {
-                (message.webView as? PreviewWebView)?.applyBoundary(dimmed: dimmed)
+                (message.webView as? PreviewWebView)?.applyBoundary(dimmed: dimmed, top: data["topColor"] as? String, bottom: data["bottomColor"] as? String)
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) { startup?.dimmed = dimmed }

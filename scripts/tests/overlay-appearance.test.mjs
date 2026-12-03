@@ -49,3 +49,32 @@ test('child appearance is accepted only from its visible trusted iframe', () => 
 test('can install in the head before body exists', () => {
   const { document, body, mutate, root } = setup(false);document.body = body;mutate();assert.equal(root.style.backgroundColor, '#faf6ef');
 });
+test('bottom sheets match the canvas at the bottom and only dim the top edge', () => {
+  const { state, node, mutate, notices } = setup();
+  const sheet = node('rgb(250, 246, 239)',390,244);sheet.offsetTop = 600;
+  const backdrop = node('rgba(81, 53, 36, 0.45)',390,844,[sheet]);
+  sheet.offsetParent = backdrop;
+  state.dialogs = [backdrop];mutate();
+  assert.equal(notices.at(-1).topColor, '#ae9f94');
+  assert.equal(notices.at(-1).bottomColor, '#faf6ef');
+  sheet.color = 'rgb(0, 0, 0)';mutate();
+  assert.equal(notices.at(-1).bottomColor, '#000000');
+});
+test('a centered admin dialog uses its actual backdrop instead of an unrelated brown tint', () => {
+  const { state, node, mutate, notices } = setup();
+  const dialog = node('rgb(250, 246, 239)',300,240);
+  const backdrop = node('rgba(0, 0, 0, 0.3)',390,844,[dialog]);
+  dialog.parentElement = backdrop;dialog.offsetParent = backdrop;dialog.offsetTop = 300;
+  state.dialogs = [dialog];mutate();
+  assert.equal(notices.at(-1).topColor, '#afaca7');
+  assert.equal(notices.at(-1).bottomColor, '#afaca7');
+});
+test('trusted embedded admin can set separate edges, but color values are validated', () => {
+  const { state, node, handlers, notices } = setup();const source = {};
+  state.frames = [{ ...node(), src:'https://admin.example/session', contentWindow:source }];
+  const receive = data => handlers.get('message')({origin:'https://admin.example',source,data:{type:'sfvga-overlay-state',dimmed:true,...data}});
+  receive({topColor:'#afaca7',bottomColor:'#faf6ef'});
+  assert.equal(notices.at(-1).topColor, '#afaca7');assert.equal(notices.at(-1).bottomColor, '#faf6ef');
+  receive({topColor:'url(https://untrusted.example)',bottomColor:'red'});
+  assert.equal(notices.at(-1).topColor, '#ae9f94');assert.equal(notices.at(-1).bottomColor, '#ae9f94');
+});

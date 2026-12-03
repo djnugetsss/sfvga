@@ -10,19 +10,41 @@
     // Layout dimensions remain stable while a fullscreen modal slides in/out.
     return node.offsetWidth >= innerWidth - 2 && node.offsetHeight >= innerHeight - 2;
   }
-  function darkBoundary(dialog) {
-    var nodes = [dialog];
-    while (nodes.length) {
-      var node = nodes.shift();
-      if (!fullViewport(node)) continue;
-      var values = getComputedStyle(node).backgroundColor.match(/[\d.]+/g);
-      if (values && values.length >= 3) {
-        var alpha = values.length > 3 ? Number(values[3]) : 1;
-        if (alpha > 0) return alpha < 1 || (Number(values[0]) + Number(values[1]) + Number(values[2])) / 3 < 200;
-      }
-      nodes.push.apply(nodes, Array.from(node.children));
+  function rgb(color) {
+    var values = String(color).match(/[\d.]+/g);
+    return values && values.length >= 3 ? values.map(Number) : [0, 0, 0, 0];
+  }
+  function hex(values) {
+    return '#' + values.slice(0, 3).map(function (value) {
+      return Math.round(value).toString(16).padStart(2, '0');
+    }).join('');
+  }
+  function validColor(value) { return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value); }
+  function layoutPosition(node) {
+    var left = 0, top = 0, parent = node;
+    // Ignore animation transforms: the modal's destination edge is known before paint.
+    while (parent) {
+      left += parent.offsetLeft || 0; top += parent.offsetTop || 0;
+      parent = parent.offsetParent;
     }
-    return true;
+    return { left: left, top: top };
+  }
+  function edgeColor(dialog, bottom) {
+    var root = dialog;
+    while (root && root !== document.body && !fullViewport(root)) root = root.parentElement;
+    if (!root || root === document.body) return dim;
+    var result = [250, 246, 239], x = innerWidth / 2, y = bottom ? innerHeight - 1 : 1;
+    function paint(node) {
+      if (!visible(node)) return;
+      var position = layoutPosition(node);
+      if (x < position.left || x >= position.left + node.offsetWidth ||
+          y < position.top || y >= position.top + node.offsetHeight) return;
+      var color = rgb(getComputedStyle(node).backgroundColor), alpha = color.length > 3 ? color[3] : 1;
+      result = result.map(function (value, index) { return value * (1 - alpha) + color[index] * alpha; });
+      Array.from(node.children).forEach(paint);
+    }
+    paint(root);
+    return hex(result);
   }
   function update() {
     if (scheduled) cancelAnimationFrame(scheduled);
@@ -38,20 +60,25 @@
       }
     });
     var topDialog = dialogs[dialogs.length - 1];
-    var dimmed = Boolean(topDialog && (!fullViewport(topDialog) || darkBoundary(topDialog)));
+    var topColor = topDialog ? edgeColor(topDialog, false) : base;
+    var bottomColor = topDialog ? edgeColor(topDialog, true) : base;
     frames.forEach(function (value, frame) {
       if (!frame.isConnected) frames.delete(frame);
-      else if (!topDialog && visible(frame) && value) dimmed = true;
+      else if (!topDialog && visible(frame)) {
+        topColor = value.topColor; bottomColor = value.bottomColor;
+      }
     });
-    if (dimmed === previous) return;
-    previous = dimmed;
-    var color = dimmed ? dim : base;
+    var dimmed = topColor !== base || bottomColor !== base;
+    var appearance = topColor + bottomColor;
+    if (appearance === previous) return;
+    previous = appearance;
+    var color = topColor;
     document.documentElement.style.backgroundColor = color;
     document.body.style.backgroundColor = color;
     var meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
     meta.content = color;
-    var payload = { type: 'sfvga-overlay-state', dimmed: dimmed };
+    var payload = { type: 'sfvga-overlay-state', dimmed: dimmed, topColor: topColor, bottomColor: bottomColor };
     if (window.parent !== window && hostOrigin) window.parent.postMessage(payload, hostOrigin);
     window.webkit?.messageHandlers?.sfvgaAppearance?.postMessage(payload);
   }
@@ -61,7 +88,13 @@
     var frame = Array.from(document.querySelectorAll('iframe[title="SFVGA Admin dashboard"]')).find(function (node) {
       return node.contentWindow === event.source && new URL(node.src, location.href).origin === event.origin && visible(node);
     });
-    if (frame) { frames.set(frame, event.data.dimmed); update(); }
+    if (frame) {
+      frames.set(frame, {
+        topColor: validColor(event.data.topColor) ? event.data.topColor : (event.data.dimmed ? dim : base),
+        bottomColor: validColor(event.data.bottomColor) ? event.data.bottomColor : (event.data.dimmed ? dim : base),
+      });
+      update();
+    }
   });
   // Mutation observers run before paint. Do not defer popup appearance by a frame.
   new MutationObserver(update).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['open','style','class','role','hidden','aria-hidden','aria-modal'] });
