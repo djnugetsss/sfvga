@@ -142,3 +142,11 @@ Installation remains pending: the iPhone was initially available, then became un
 - [ ] Install and physical visual confirmation remain pending because the paired iPhone is unavailable. The existing phone app was not replaced.
 
 The paired iPhone reconnected after Rahil's confirmation. The verified /private/tmp/sfvga-edge-signed/Payload/SFVGAPreview.app package installed successfully over org.sfvga.app.dev and launched successfully with devicectl. This includes the current native per-edge popup fix and scanner changes with production push signing preserved. Physical visual confirmation of the scanner event picker and other popup edges remains for the user; no real records or notifications were changed during installation.
+
+## December 2, 2026 — startup regression correction
+
+The preceding native per-edge implementation inserted a gradient layer directly into the hosting controller's root layer. Rahil reported a blank cream screen even though SFVGA and WebKit processes remained running. The same blank settled screen was reproduced in the isolated iOS simulator. Browser edge tests and a successful native launch command had not caught this native rendering regression.
+
+Moved the painter into an explicit SwiftUI background UIViewRepresentable behind both Browser and the launch cover. Its colors still update directly, without waiting for a SwiftUI render, and independent top/bottom behavior is preserved. Removed insertion of a layer into the hosting controller. Debug simulator and Release device builds passed. A captured corrected simulator screen visibly shows the phone sign-in page with the first-use notification permission dialog, rather than the blank screen; no real account was signed into or changed.
+
+Xcode Organizer signed the uniquely named startup-fixed archive using the existing cloud-managed distribution certificate. Executable UUID, signature, production APNs entitlement and paired-device provisioning passed verification. The package at /private/tmp/sfvga-startup-fixed-signed/SFVGAPreview.ipa installed successfully on the paired iPhone. On-device visual confirmation is requested separately; installation/launch alone does not establish visible content. No backend or hosting changes were needed for this correction.

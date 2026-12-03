@@ -33,8 +33,8 @@ struct SFVGAPreviewApp: App {
                     .transition(.opacity)
                 }
             }
-                // UIKit owns the outer edges so popup colors do not wait for a SwiftUI render.
-                .background(Color.clear.ignoresSafeArea())
+                // Keep the native edge painter behind both web content and the launch cover.
+                .background(PreviewBoundary(startup: startup).ignoresSafeArea())
                 .ignoresSafeArea(.keyboard)
                 .task(id: startup.loading) {
                     // Ask once the first screen is visible, never over the launch cover.
@@ -63,6 +63,7 @@ final class StartupState: ObservableObject {
     @Published var loading = true
     @Published var failed = false
     weak var webView: WKWebView?
+    weak var boundaryView: PreviewBoundaryView?
     func retry() {
         failed = false
         loading = true
@@ -70,11 +71,37 @@ final class StartupState: ObservableObject {
     }
 }
 
-/// Paint every native fallback surface together, without implicit color animations.
+final class PreviewBoundaryView: UIView {
+    override class var layerClass: AnyClass { CAGradientLayer.self }
+    func paint(top: UIColor, bottom: UIColor) {
+        guard let gradient = layer as? CAGradientLayer else { return }
+        gradient.colors = [top.cgColor, top.cgColor, bottom.cgColor, bottom.cgColor]
+        gradient.locations = [0, 0.5, 0.5, 1]
+    }
+}
+
+struct PreviewBoundary: UIViewRepresentable {
+    @ObservedObject var startup: StartupState
+    func makeUIView(context: Context) -> PreviewBoundaryView {
+        let view = PreviewBoundaryView()
+        view.isUserInteractionEnabled = false
+        startup.boundaryView = view
+        if let webView = startup.webView as? PreviewWebView {
+            webView.boundaryView = view
+            webView.refreshBoundary()
+        }
+        return view
+    }
+    func updateUIView(_ view: PreviewBoundaryView, context: Context) {
+        (startup.webView as? PreviewWebView)?.refreshBoundary()
+    }
+}
+
+/// Paint fallback surfaces without inserting layers above SwiftUI's rendered content.
 final class PreviewWebView: WKWebView {
+    weak var boundaryView: PreviewBoundaryView?
     private var topBoundary = UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
     private var bottomBoundary = UIColor(red: 250 / 255, green: 246 / 255, blue: 239 / 255, alpha: 1)
-    private let boundaryLayer = CAGradientLayer()
 
     private func boundaryColor(_ hex: String?) -> UIColor? {
         guard let hex, hex.count == 7, hex.first == "#", let value = UInt(hex.dropFirst(), radix: 16) else { return nil }
@@ -100,16 +127,7 @@ final class PreviewWebView: WKWebView {
             underPageBackgroundColor = bottomBoundary
             scrollView.backgroundColor = bottomBoundary
             window?.backgroundColor = topBoundary
-            if let root = window?.rootViewController?.viewIfLoaded {
-                root.backgroundColor = topBoundary
-                if boundaryLayer.superlayer !== root.layer {
-                    boundaryLayer.removeFromSuperlayer()
-                    root.layer.insertSublayer(boundaryLayer, at: 0)
-                }
-                boundaryLayer.frame = root.bounds
-                boundaryLayer.colors = [topBoundary.cgColor, topBoundary.cgColor, bottomBoundary.cgColor, bottomBoundary.cgColor]
-                boundaryLayer.locations = [0, 0.5, 0.5, 1]
-            }
+            boundaryView?.paint(top: topBoundary, bottom: bottomBoundary)
         }
         CATransaction.commit()
     }
@@ -163,6 +181,7 @@ struct Browser: UIViewRepresentable {
             view?.evaluateJavaScript("window.dispatchEvent(new CustomEvent('sfvga-native-keyboard', {detail:{visible:false}}))", completionHandler: nil)
         }
         startup.webView = view
+        view.boundaryView = startup.boundaryView
         context.coordinator.startup = startup
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
