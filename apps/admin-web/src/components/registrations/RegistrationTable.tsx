@@ -328,7 +328,9 @@ export function RegistrationTable({
                       <td data-label="Payment" className="px-4 py-3">
                         <Badge tone={PAYMENT_TONE[reg.paymentStatus]}>
                           {reg.workflowVersion === 1
-                            ? reg.signupStatus === 'expired'
+                            ? reg.signupStatus === 'cancelled'
+                              ? 'Cancelled'
+                              : reg.signupStatus === 'expired'
                               ? 'Signup expired'
                               : reg.signupStatus === 'started'
                                 ? 'Waiting for member'

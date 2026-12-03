@@ -50,6 +50,14 @@ describe('saved payment signup screen', () => {
     jest.clearAllMocks();
   });
   afterEach(() => jest.useRealTimers());
+  it('shows cancelled signups without payment or ticket actions', () => {
+    const screen = render(wrap({ ...reg, signupStatus: 'cancelled', paymentStatus: 'paid', reviewStatus: 'approved', ticketsReadyRevision: 0 }));
+    expect(screen.getByText('Registration cancelled')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'View Tickets' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'I’ve paid — finish registration' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Contact organizer' })).toBeTruthy();
+    expect(functionsClient.call).not.toHaveBeenCalled();
+  });
   it('resumes saved attendees, shows the saved Zelle total, and requires payer name', async () => {
     const screen = render(wrap(reg));
     expect(screen.getByText(/Test Member/)).toBeTruthy();

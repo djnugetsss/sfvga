@@ -3,7 +3,7 @@ import { fetchExistingEventIdSet } from '@/utils/existingEvents';
 
 jest.mock('@/services/firebase', () => ({ getFirestoreDb: jest.fn(() => ({})) }));
 jest.mock('firebase/firestore', () => ({
-  collection: jest.fn(),
+  collection: jest.fn(), query:jest.fn(), where:jest.fn(),
   doc: jest.fn((_db, _collection, id) => id),
   getDoc: jest.fn(),
   getDocs: jest.fn(),
@@ -30,4 +30,13 @@ it('reads only the distinct event IDs needed by a member', async () => {
   );
   expect(readOne).toHaveBeenCalledTimes(2);
   expect(readAll).not.toHaveBeenCalled();
+});
+
+it('removes an inaccessible draft without losing other registered events', async () => {
+  readOne.mockRejectedValueOnce({code:'permission-denied'}).mockResolvedValueOnce({exists:()=>true,id:'visible'});
+  await expect(fetchExistingEventIdSet(['draft','visible'])).resolves.toEqual(new Set(['visible']));
+});
+it('does not disguise a network failure as a deleted event', async () => {
+  readOne.mockRejectedValueOnce({code:'unavailable'});
+  await expect(fetchExistingEventIdSet(['event'])).rejects.toEqual({code:'unavailable'});
 });

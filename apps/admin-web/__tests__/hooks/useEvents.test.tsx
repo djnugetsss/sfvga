@@ -5,14 +5,14 @@ import { getDocs, onSnapshot } from 'firebase/firestore';
 import { useEvents } from '@/hooks/useEvents';
 
 jest.mock('@/services/firebase', () => ({ getFirestoreDb: jest.fn(() => ({})) }));
-jest.mock('@/hooks/useAdminAuth', () => {
-  const access = { isSuperAdmin: true };
-  return { useAdminAuth: () => ({ access }) };
-});
+let mockAccess: any = {isSuperAdmin:true};
+jest.mock('@/hooks/useAdminAuth', () => ({ useAdminAuth: () => ({access: mockAccess}) }));
 jest.mock('firebase/firestore', () => ({
-  collection: jest.fn(),
+  collection: jest.fn((_db, path) => path),
+  where:jest.fn((...values) => ({where:values})),
+  documentId:jest.fn(()=>'__name__'),
   orderBy: jest.fn(),
-  query: jest.fn(),
+  query: jest.fn((collection,...constraints)=>({collection,constraints})),
   getDocs: jest.fn(),
   onSnapshot: jest.fn(),
 }));
@@ -38,4 +38,15 @@ it('updates an event status from the live snapshot without a second full fetch',
   act(() => receive({ docs: [eventDoc('published')] }));
   await waitFor(() => expect(result.current.data?.[0]?.status).toBe('published'));
   expect(readEvents).toHaveBeenCalledTimes(1);
+});
+
+it('restricts event-scoped staff reads to their assigned event ids before fetching drafts', async () => {
+  mockAccess={isSuperAdmin:false,organizationRole:null,eventAccess:[{eventId:'assigned',permissions:['events.view']}]};
+  readEvents.mockClear();listen.mockReturnValue(jest.fn());
+  readEvents.mockResolvedValue({docs:[{id:'assigned',data:()=>({title:'Assigned draft',status:'draft'})},{id:'other',data:()=>({title:'Other draft',status:'draft'})}]});
+  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const {result,unmount}=renderHook(()=>useEvents(),{wrapper:({children}:{children:React.ReactNode})=><QueryClientProvider client={client}>{children}</QueryClientProvider>});
+  await waitFor(()=>expect(result.current.data?.map(event=>event.id)).toEqual(['assigned']));
+  expect(readEvents).toHaveBeenCalledWith(expect.objectContaining({constraints:[{where:['__name__','in',['assigned']]}]}));
+  unmount();mockAccess={isSuperAdmin:true};
 });

@@ -19,7 +19,7 @@ export function effectiveSignup(event: DocumentData, reg: DocumentData, now = Da
   return reg.signupStatus ?? 'submitted';
 }
 export function holdsCapacity(event: DocumentData, reg: DocumentData): boolean {
-  return reg.accountDeleted !== true && effectiveSignup(event, reg) !== 'expired';
+  return reg.accountDeleted !== true && !['expired', 'cancelled'].includes(effectiveSignup(event, reg));
 }
 export function assertCapacity(event: DocumentData, registrations: DocumentData[], count: number) {
   if (
@@ -36,7 +36,7 @@ export function assertCapacity(event: DocumentData, registrations: DocumentData[
   }
 }
 export function workflowEligible(reg: DocumentData): boolean {
-  if (reg.accountDeleted === true) return false;
+  if (reg.accountDeleted === true || reg.signupStatus === 'cancelled') return false;
   return (
     reg.workflowVersion !== 1 ||
     (reg.signupStatus === 'submitted' && (reg.totalAmount === 0 || reg.reviewStatus === 'approved'))

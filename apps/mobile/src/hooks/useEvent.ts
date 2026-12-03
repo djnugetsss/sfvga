@@ -21,8 +21,8 @@ export function useEvent(eventId: string | undefined) {
         queryClient.setQueryData<Event | null>(['event', eventId], () =>
           snapshot.exists() ? { ...(snapshot.data() as Event), id: snapshot.id } : null,
         ),
-      () => {
-        /* keep last cached data on listener error */
+      error => {
+        if (error.code === 'permission-denied') queryClient.setQueryData(['event', eventId], null);
       },
     ));
   }, [eventId, queryClient]);
@@ -39,8 +39,13 @@ export function useEvent(eventId: string | undefined) {
     queryFn: async () => {
       if (!eventId) return null;
       const db = getFirestoreDb();
-      const snap = await getDoc(doc(db, 'events', eventId));
-      return snap.exists() ? { ...(snap.data() as Event), id: snap.id } : null;
+      try {
+        const snap = await getDoc(doc(db, 'events', eventId));
+        return snap.exists() ? { ...(snap.data() as Event), id: snap.id } : null;
+      } catch (error) {
+        if ((error as { code?: string }).code === 'permission-denied') return null;
+        throw error;
+      }
     },
   });
 }

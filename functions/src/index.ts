@@ -85,15 +85,7 @@ export {
 } from './notifications/onAnnouncementCreated';
 export { notifications_eventReminder } from './notifications/eventReminder';
 export { notifications_photoAlbumReminder } from './notifications/photoAlbumReminder';
-export { notifications_galleryApprovedNotify } from './notifications/galleryApprovedNotify';
-
-// gallery
-export { gallery_uploadPhoto } from './gallery/uploadPhoto';
-export { gallery_moderatePhoto } from './gallery/moderatePhoto';
-
-// documents
-export { documents_upload } from './documents/upload';
-export { documents_delete } from './documents/delete';
+// Legacy gallery/document uploads remain disabled; no throwing placeholder triggers are deployed.
 
 // backups
 export { backups_dailyExport } from './backups/dailyExport';

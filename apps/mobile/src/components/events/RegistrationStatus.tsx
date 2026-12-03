@@ -88,6 +88,18 @@ export function RegistrationStatus({
       setBusy(false);
     }
   }
+  if (reg.signupStatus === 'cancelled') {
+    return (
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, maxWidth: 820, width: '100%', alignSelf: 'center' }}>
+        <Text style={[typography.headingLarge, { color: colors.textPrimary }]}>{event.title}</Text>
+        <Card style={{ gap: spacing.md }}>
+          <Text style={[typography.headingMedium, { color: colors.textPrimary }]}>Registration cancelled</Text>
+          <Text style={[typography.bodyLarge, { color: colors.textPrimary }]}>Tickets for this registration can no longer be used. Contact an organizer if you need help{reg.paymentStatus === 'paid' && reg.totalAmount > 0 ? ' with your payment or a refund' : ''}.</Text>
+          <Button title="Contact organizer" onPress={onMessages} />
+        </Card>
+      </ScrollView>
+    );
+  }
   if (showConfirmation) {
     return (
       <RegistrationConfirmation

@@ -592,7 +592,7 @@ export default function RegistrationScreen() {
             </Text>
             <View style={{ flexDirection: 'row', gap: spacing.compact }}>
               <Text style={[typography.label, { color: colors.brand, width: 24 }]}>1.</Text>
-              <Text style={[typography.bodyMedium, { color: colors.textPrimary, flex: 1 }]}>Continue below to save your attendees. Then pay ${total.toFixed(2)} with Zelle to {SFVGA_ZELLE_EMAIL} in your bank’s app.</Text>
+              <Text style={[typography.bodyMedium, { color: colors.textPrimary, flex: 1 }]}>Continue below to save your attendees. Then pay ${total.toFixed(2)} with Zelle to {SFVGA_ZELLE_EMAIL}.</Text>
             </View>
             <View style={{ flexDirection: 'row', gap: spacing.compact }}>
               <Text style={[typography.label, { color: colors.brand, width: 24 }]}>2.</Text>

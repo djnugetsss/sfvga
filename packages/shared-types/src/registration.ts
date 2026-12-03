@@ -19,7 +19,7 @@ export interface Registration {
   workflowVersion?: 1;
   /** Historical record only: the account was deleted and its tickets are ineligible. */
   accountDeleted?: boolean;
-  signupStatus?: 'started' | 'submitted' | 'expired';
+  signupStatus?: 'started' | 'submitted' | 'expired' | 'cancelled';
   reviewStatus?: 'pending' | 'approved' | 'rejected';
   reviewRevision?: number;
   accountPhone?: string;

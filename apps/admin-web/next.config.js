@@ -2,6 +2,8 @@ const memberWebOrigin = process.env.NEXT_PUBLIC_MEMBER_WEB_ORIGIN || 'https://sf
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // The development badge otherwise covers the phone Home tab during local QA.
+  devIndicators: false,
   distDir: process.env.NEXT_PUBLIC_PAYMENT_TEST_MODE === 'true' ? '.next-payment-test' : '.next',
   transpilePackages: ['@sfvga/shared-types', '@sfvga/shared-ui-tokens', '@sfvga/shared-validation'],
   // Allow embedding the admin dashboard inside the member app WebView / Expo web iframe.

@@ -145,7 +145,8 @@ service cloud.firestore {
     }
 
     match /events/{eventId} {
-      allow read: if true;
+      allow read: if resource.data.status in ['published', 'ended'] ||
+        hasOrganizationPermission('events.view') || hasEventPermission(eventId, 'events.view');
       allow create, update: if false; // Validated event callables only.
       allow delete: if false; // events_delete validates permissions and cleans nested data.
 

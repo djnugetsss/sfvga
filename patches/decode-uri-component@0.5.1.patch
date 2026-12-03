@@ -1,0 +1,122 @@
+diff --git a/index.js b/index.js
+index 4dfca40730089d0b7a8ad9818bc918240ca8cb89..454d50f086915fea0a38116c8719229d433910a9 100644
+--- a/index.js
++++ b/index.js
+@@ -136,7 +136,7 @@ function customDecodeURIComponent(input) {
+ 	return input.replace(multiMatcher, run => decode(run));
+ }
+ 
+-export default function decodeUriComponent(encodedURI) {
++module.exports = function decodeUriComponent(encodedURI) {
+ 	if (typeof encodedURI !== 'string') {
+ 		throw new TypeError(`Expected \`encodedURI\` to be of type \`string\`, got \`${typeof encodedURI}\``);
+ 	}
+diff --git a/package.json b/package.json
+index 5991062db5af96559ed102a22431f2edf29595a0..6967e55765343cd774274b8282dfd82849977291 100644
+--- a/package.json
++++ b/package.json
+@@ -1,53 +1,53 @@
+ {
+-	"name": "decode-uri-component",
+-	"version": "0.5.1",
+-	"description": "A better decodeURIComponent",
+-	"license": "MIT",
+-	"repository": "SamVerschueren/decode-uri-component",
+-	"sideEffects": false,
+-	"author": {
+-		"name": "Sam Verschueren",
+-		"email": "sam.verschueren@gmail.com",
+-		"url": "github.com/SamVerschueren"
+-	},
+-	"type": "module",
+-	"exports": {
+-		"types": "./index.d.ts",
+-		"default": "./index.js"
+-	},
+-	"engines": {
+-		"node": ">=14.16"
+-	},
+-	"scripts": {
+-		"test": "xo && nyc ava && tsd",
+-		"coveralls": "nyc report --reporter=text-lcov | coveralls"
+-	},
+-	"files": [
+-		"index.js",
+-		"index.d.ts"
+-	],
+-	"keywords": [
+-		"decode",
+-		"uri",
+-		"component",
+-		"decodeuricomponent",
+-		"components",
+-		"decoder",
+-		"url"
+-	],
+-	"devDependencies": {
+-		"ava": "^5.1.0",
+-		"coveralls": "^3.1.1",
+-		"nyc": "^15.1.0",
+-		"tsd": "^0.25.0",
+-		"xo": "^0.53.1"
+-	},
+-	"overrides": {
+-		"eslint": "8.39.0"
+-	},
+-	"tsd": {
+-		"compilerOptions": {
+-			"module": "node16"
+-		}
+-	}
++  "name": "decode-uri-component",
++  "version": "0.5.1",
++  "description": "A better decodeURIComponent",
++  "license": "MIT",
++  "repository": "SamVerschueren/decode-uri-component",
++  "sideEffects": false,
++  "author": {
++    "name": "Sam Verschueren",
++    "email": "sam.verschueren@gmail.com",
++    "url": "github.com/SamVerschueren"
++  },
++  "type": "commonjs",
++  "exports": {
++    "types": "./index.d.ts",
++    "default": "./index.js"
++  },
++  "engines": {
++    "node": ">=14.16"
++  },
++  "scripts": {
++    "test": "xo && nyc ava && tsd",
++    "coveralls": "nyc report --reporter=text-lcov | coveralls"
++  },
++  "files": [
++    "index.js",
++    "index.d.ts"
++  ],
++  "keywords": [
++    "decode",
++    "uri",
++    "component",
++    "decodeuricomponent",
++    "components",
++    "decoder",
++    "url"
++  ],
++  "devDependencies": {
++    "ava": "^5.1.0",
++    "coveralls": "^3.1.1",
++    "nyc": "^15.1.0",
++    "tsd": "^0.25.0",
++    "xo": "^0.53.1"
++  },
++  "overrides": {
++    "eslint": "8.39.0"
++  },
++  "tsd": {
++    "compilerOptions": {
++      "module": "node16"
++    }
++  }
+ }

@@ -134,10 +134,16 @@ export function useMyTickets() {
 
       // Fetch only registered events, not every image-heavy event document.
       const eventIds = [...new Set(eligible.map((registration) => registration.eventId))];
-      const eventSnaps = await Promise.all(eventIds.map((id) => getDoc(doc(db, 'events', id))));
+      const eventSnaps = await Promise.all(eventIds.map(async id => {
+        try { return await getDoc(doc(db, 'events', id)); }
+        catch (error) {
+          if ((error as { code?: string }).code === 'permission-denied') return null;
+          throw error;
+        }
+      }));
       const eventsById = new Map<string, Event>();
       for (const d of eventSnaps) {
-        if (!d.exists()) continue;
+        if (!d?.exists()) continue;
         const mapped = asEvent(d.data() as Record<string, unknown>, d.id);
         if (mapped) eventsById.set(d.id, mapped);
       }

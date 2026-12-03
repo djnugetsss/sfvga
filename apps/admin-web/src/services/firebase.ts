@@ -55,7 +55,7 @@ export function getFirebaseAuth(): Auth {
 
 export function getFirestoreDb(): Firestore {
   const db = getFirestore(getFirebaseApp());
-  return connectOnce(db, () => connectFirestoreEmulator(db, emulatorHost, 8180));
+  return connectOnce(db, () => connectFirestoreEmulator(db, emulatorHost, Number(process.env.NEXT_PUBLIC_FIRESTORE_EMULATOR_PORT || 8180)));
 }
 
 export function getFirebaseFunctions(): Functions {

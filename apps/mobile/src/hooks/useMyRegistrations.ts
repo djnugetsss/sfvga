@@ -87,7 +87,7 @@ export async function fetchMyRegistrations(uid: string, eventId?: string): Promi
       }));
     }
 
-    const eventsSnap = await getDocs(collection(db, 'events'));
+    const eventsSnap = await getDocs(query(collection(db, 'events'), where('status', 'in', ['published', 'ended'])));
     const nested = await Promise.all(
       eventsSnap.docs.map(async (eventDoc) => {
         const snap = await getDocs(

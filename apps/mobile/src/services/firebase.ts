@@ -95,7 +95,7 @@ export function getFirebaseAuth(): Auth {
 export function getFirestoreDb(): Firestore {
   if (!db) {
     db = getFirestore(getFirebaseApp());
-    if (paymentTestMode) connectFirestoreEmulator(db, emulatorHost, 8180);
+    if (paymentTestMode) connectFirestoreEmulator(db, emulatorHost, Number(process.env.EXPO_PUBLIC_FIRESTORE_EMULATOR_PORT || 8180));
   }
   return db;
 }

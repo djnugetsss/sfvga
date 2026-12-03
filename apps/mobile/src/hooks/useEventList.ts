@@ -6,6 +6,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  where,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import type { Event } from '@sfvga/shared-types';
@@ -49,7 +50,7 @@ const listeners = new WeakMap<QueryClient, { subscribers: number; unsubscribe: (
 function subscribeToEvents(queryClient: QueryClient) {
   let listener = listeners.get(queryClient);
   if (!listener) {
-    const eventsQuery = query(collection(getFirestoreDb(), 'events'), orderBy('startAt', 'asc'));
+    const eventsQuery = query(collection(getFirestoreDb(), 'events'), where('status', 'in', ['published', 'ended']), orderBy('startAt', 'asc'));
     let initialized = false;
     const unsubscribe = onSnapshot(
       eventsQuery,
@@ -110,7 +111,7 @@ export function useEventList(filter: EventFilter = 'upcoming') {
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const db = getFirestoreDb();
-      const snap = await getDocs(query(collection(db, 'events'), orderBy('startAt', 'asc')));
+      const snap = await getDocs(query(collection(db, 'events'), where('status', 'in', ['published', 'ended']), orderBy('startAt', 'asc')));
       return filterEvents(mapEvents(snap.docs), filter);
     },
   });

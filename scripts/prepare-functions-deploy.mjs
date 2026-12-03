@@ -58,7 +58,7 @@ cpSync(join(functionsDir, 'lib'), join(deployDir, 'lib'), { recursive: true });
 // Firebase analyzes exports locally before uploading, so it needs installed
 // dependencies here. The deploy configuration ignores node_modules; Cloud
 // Build installs the clean manifest below instead.
-symlinkSync(join(functionsDir, 'node_modules'), join(deployDir, 'node_modules'), 'junction');
+// Link local dependencies only after npm resolves the clean deployment lockfile.
 
 const functionsPackage = JSON.parse(readFileSync(join(functionsDir, 'package.json'), 'utf8'));
 const deployPackage = {
@@ -67,6 +67,8 @@ const deployPackage = {
   private: true,
   main: 'lib/index.js',
   engines: functionsPackage.engines,
+  // npm installs the cloud artifact; preserve the audited transitive constraints there too.
+  overrides: JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).pnpm?.overrides ?? {},
   dependencies: { ...functionsPackage.dependencies },
 };
 
@@ -106,4 +108,10 @@ for (const name of workspacePackages) {
 }
 
 writeFileSync(join(deployDir, 'package.json'), `${JSON.stringify(deployPackage, null, 2)}\n`);
-console.log('Firebase Functions deploy artifact is ready.');
+const lockResult = spawnSync('npm', ['install', '--package-lock-only', '--prefer-offline', '--ignore-scripts', '--no-audit', '--no-fund'], {
+  cwd: deployDir,
+  stdio: 'inherit',
+});
+if (lockResult.status !== 0) process.exit(lockResult.status ?? 1);
+symlinkSync(join(functionsDir, 'node_modules'), join(deployDir, 'node_modules'), 'junction');
+console.log('Firebase Functions deploy artifact and npm lockfile are ready.');

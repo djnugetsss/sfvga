@@ -8,7 +8,7 @@ export function paymentDeadline(event: Event): number {
   );
 }
 export function paymentActionOpen(event: Event, now: number, registration?: Registration): boolean {
-  if (registration?.signupStatus === 'expired') return false;
+  if (registration?.signupStatus === 'expired' || registration?.signupStatus === 'cancelled') return false;
   return (
     event.status === 'published' &&
     (now < paymentDeadline(event) ||

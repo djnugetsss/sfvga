@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { getFirestoreDb } from '@/services/firebase';
 
 /** Event ids that still exist in Firestore (parent doc not deleted). */
@@ -6,12 +6,18 @@ export async function fetchExistingEventIdSet(eventIds?: string[]): Promise<Set<
   const ids = eventIds ? [...new Set(eventIds.filter(Boolean))] : undefined;
   if (ids && ids.length <= 8) {
     const db = getFirestoreDb();
-    const snapshots = await Promise.all(ids.map((id) => getDoc(doc(db, 'events', id))));
+    const snapshots = await Promise.all(ids.map(async (id) => {
+      try { return await getDoc(doc(db, 'events', id)); }
+      catch (error) {
+        if ((error as { code?: string }).code === 'permission-denied') return null;
+        throw error;
+      }
+    }));
     return new Set(
-      snapshots.filter((snapshot) => snapshot.exists()).map((snapshot) => snapshot.id),
+      snapshots.flatMap(snapshot => snapshot?.exists() ? [snapshot.id] : []),
     );
   }
-  const snap = await getDocs(collection(getFirestoreDb(), 'events'));
+  const snap = await getDocs(query(collection(getFirestoreDb(), 'events'), where('status', 'in', ['published', 'ended'])));
   return new Set(snap.docs.map((d) => d.id));
 }
 

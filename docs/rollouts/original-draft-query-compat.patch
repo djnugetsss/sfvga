@@ -1,0 +1,178 @@
+--- a/apps/mobile/src/hooks/useEventList.ts
++++ b/apps/mobile/src/hooks/useEventList.ts
+@@ -6,6 +6,7 @@
+   onSnapshot,
+   orderBy,
+   query,
++  where,
+   type QueryDocumentSnapshot,
+ } from 'firebase/firestore';
+ import type { Event } from '@sfvga/shared-types';
+@@ -49,7 +50,7 @@
+ function subscribeToEvents(queryClient: QueryClient) {
+   let listener = listeners.get(queryClient);
+   if (!listener) {
+-    const eventsQuery = query(collection(getFirestoreDb(), 'events'), orderBy('startAt', 'asc'));
++    const eventsQuery = query(collection(getFirestoreDb(), 'events'), where('status', 'in', ['published', 'ended']), orderBy('startAt', 'asc'));
+     let initialized = false;
+     const unsubscribe = onSnapshot(
+       eventsQuery,
+@@ -110,7 +111,7 @@
+     refetchOnWindowFocus: false,
+     queryFn: async () => {
+       const db = getFirestoreDb();
+-      const snap = await getDocs(query(collection(db, 'events'), orderBy('startAt', 'asc')));
++      const snap = await getDocs(query(collection(db, 'events'), where('status', 'in', ['published', 'ended']), orderBy('startAt', 'asc')));
+       return filterEvents(mapEvents(snap.docs), filter);
+     },
+   });
+--- a/apps/mobile/src/hooks/useMyRegistrations.ts
++++ b/apps/mobile/src/hooks/useMyRegistrations.ts
+@@ -82,7 +82,7 @@
+       }));
+     }
+ 
+-    const eventsSnap = await getDocs(collection(db, 'events'));
++    const eventsSnap = await getDocs(query(collection(db, 'events'), where('status', 'in', ['published', 'ended'])));
+     const nested = await Promise.all(
+       eventsSnap.docs.map(async (eventDoc) => {
+         const snap = await getDocs(
+--- a/apps/mobile/src/utils/existingEvents.ts
++++ b/apps/mobile/src/utils/existingEvents.ts
+@@ -1,4 +1,4 @@
+-import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
++import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
+ import { getFirestoreDb } from '@/services/firebase';
+ 
+ /** Event ids that still exist in Firestore (parent doc not deleted). */
+@@ -6,12 +6,18 @@
+   const ids = eventIds ? [...new Set(eventIds.filter(Boolean))] : undefined;
+   if (ids && ids.length <= 8) {
+     const db = getFirestoreDb();
+-    const snapshots = await Promise.all(ids.map((id) => getDoc(doc(db, 'events', id))));
++    const snapshots = await Promise.all(ids.map(async (id) => {
++      try { return await getDoc(doc(db, 'events', id)); }
++      catch (error) {
++        if ((error as { code?: string }).code === 'permission-denied') return null;
++        throw error;
++      }
++    }));
+     return new Set(
+-      snapshots.filter((snapshot) => snapshot.exists()).map((snapshot) => snapshot.id),
++      snapshots.flatMap(snapshot => snapshot?.exists() ? [snapshot.id] : []),
+     );
+   }
+-  const snap = await getDocs(collection(getFirestoreDb(), 'events'));
++  const snap = await getDocs(query(collection(getFirestoreDb(), 'events'), where('status', 'in', ['published', 'ended'])));
+   return new Set(snap.docs.map((d) => d.id));
+ }
+ 
+--- a/apps/mobile/src/hooks/useEvent.ts
++++ b/apps/mobile/src/hooks/useEvent.ts
+@@ -20,8 +20,8 @@
+         queryClient.setQueryData<Event | null>(['event', eventId], () =>
+           snapshot.exists() ? { ...(snapshot.data() as Event), id: snapshot.id } : null,
+         ),
+-      () => {
+-        /* keep last cached data on listener error */
++      error => {
++        if (error.code === 'permission-denied') queryClient.setQueryData(['event', eventId], null);
+       },
+     );
+     return unsub;
+--- a/apps/mobile/src/hooks/useMyTickets.ts
++++ b/apps/mobile/src/hooks/useMyTickets.ts
+@@ -134,10 +134,16 @@
+ 
+       // Fetch only registered events, not every image-heavy event document.
+       const eventIds = [...new Set(eligible.map((registration) => registration.eventId))];
+-      const eventSnaps = await Promise.all(eventIds.map((id) => getDoc(doc(db, 'events', id))));
++      const eventSnaps = await Promise.all(eventIds.map(async id => {
++        try { return await getDoc(doc(db, 'events', id)); }
++        catch (error) {
++          if ((error as { code?: string }).code === 'permission-denied') return null;
++          throw error;
++        }
++      }));
+       const eventsById = new Map<string, Event>();
+       for (const d of eventSnaps) {
+-        if (!d.exists()) continue;
++        if (!d?.exists()) continue;
+         const mapped = asEvent(d.data() as Record<string, unknown>, d.id);
+         if (mapped) eventsById.set(d.id, mapped);
+       }
+--- a/apps/admin-web/src/hooks/useEvents.ts
++++ b/apps/admin-web/src/hooks/useEvents.ts
+@@ -1,15 +1,26 @@
+ import { useEffect } from 'react';
+ import { useQuery, useQueryClient } from '@tanstack/react-query';
+-import { collection, getDocs, onSnapshot, orderBy, query } from 'firebase/firestore';
++import { collection, getDocs, onSnapshot, orderBy, query, where, documentId } from 'firebase/firestore';
+ import type { AdminAccessSummary, Event } from '@sfvga/shared-types';
+ import { getFirestoreDb } from '@/services/firebase';
++import { toDate } from '@/lib/formatters';
+ import { useAdminAuth } from '@/hooks/useAdminAuth';
+ 
+ /** All events (any status), newest first. Admin-only; rules gate reads/writes by claim. */
+ function visibleEvents(events: Event[], access: AdminAccessSummary | null): Event[] {
+-  if (access?.isSuperAdmin || access?.organizationRole) return events;
+-  const allowed = new Set(access?.eventAccess.map((event) => event.eventId) ?? []);
++  if (access?.isSuperAdmin || access?.organizationRole?.permissions.includes('events.view')) return events;
++  const allowed = new Set(access?.eventAccess.filter(event => event.permissions.includes('events.view')).map(event => event.eventId) ?? []);
+   return events.filter((event) => allowed.has(event.id));
++}
++
++/** Restrict event-scoped staff queries before reading, rather than hiding unrelated drafts afterward. */
++function eventQueries(access: AdminAccessSummary) {
++  const events = collection(getFirestoreDb(), 'events');
++  if (access.isSuperAdmin || access.organizationRole?.permissions.includes('events.view')) {
++    return [query(events, orderBy('startAt', 'desc'))];
++  }
++  const ids = access.eventAccess.filter(event => event.permissions.includes('events.view')).map(event => event.eventId);
++  return Array.from({ length: Math.ceil(ids.length / 5) }, (_, i) => query(events, where(documentId(), 'in', ids.slice(i * 5, i * 5 + 5))));
+ }
+ 
+ export function useEvents() {
+@@ -27,18 +38,16 @@
+ 
+   useEffect(() => {
+     if (!access) return;
+-    const db = getFirestoreDb();
+-    const eventsQuery = query(collection(db, 'events'), orderBy('startAt', 'desc'));
+-    return onSnapshot(
+-      eventsQuery,
+-      (snapshot) => {
+-        const events = snapshot.docs.map((entry) => ({ ...(entry.data() as Event), id: entry.id }));
+-        queryClient.setQueryData(['admin', 'events', scope], visibleEvents(events, access));
+-      },
+-      () => {
+-        /* keep last cached data on listener error */
+-      },
+-    );
++    const queries = eventQueries(access);
++    const results = new Map<number, Event[]>();
++    if (!queries.length) queryClient.setQueryData(['admin', 'events', scope], []);
++    const unsubscribers = queries.map((eventsQuery, index) => onSnapshot(eventsQuery, snapshot => {
++      results.set(index, snapshot.docs.map(entry => ({ ...(entry.data() as Event), id: entry.id })));
++      if (results.size !== queries.length) return;
++      const events = Array.from(results.values()).flat().sort((a,b) => (toDate(b.startAt)?.getTime() ?? 0) - (toDate(a.startAt)?.getTime() ?? 0));
++      queryClient.setQueryData(['admin', 'events', scope], visibleEvents(events, access));
++    }, () => { /* React Query still reports initial load failures; preserve an existing offline snapshot. */ }));
++    return () => unsubscribers.forEach(unsubscribe => unsubscribe());
+   }, [queryClient, access, scope]);
+ 
+   return useQuery({
+@@ -47,10 +56,9 @@
+     staleTime: 60_000,
+     refetchOnWindowFocus: false,
+     queryFn: async () => {
+-      const db = getFirestoreDb();
+-      const snap = await getDocs(query(collection(db, 'events'), orderBy('startAt', 'desc')));
+-      const events = snap.docs.map((d) => ({ ...(d.data() as Event), id: d.id }));
+-      return visibleEvents(events, access);
++      const snapshots = await Promise.all(eventQueries(access!).map(eventsQuery => getDocs(eventsQuery)));
++      const events = snapshots.flatMap(snap => snap.docs.map(d => ({ ...(d.data() as Event), id: d.id })));
++      return visibleEvents(events, access).sort((a,b) => (toDate(b.startAt)?.getTime() ?? 0) - (toDate(a.startAt)?.getTime() ?? 0));
+     },
+   });
+ }

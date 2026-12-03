@@ -27,7 +27,13 @@ try {
       permissions: ['members.view', 'announcements.delete'],
     });
     await db.doc('organizationAdminGrants/content-admin').set({ roleId: 'content-role' });
+    await db.doc('adminRoleDefinitions/event-organizer').set({ active:true, permissions:['events.view'] });
+    await db.doc('organizationAdminGrants/org-event-admin').set({roleId:'event-organizer'});
     await db.doc('events/event').set({ title: 'Event', status: 'published' });
+    await db.doc('events/private-draft').set({ title: 'Confidential draft', status: 'draft' });
+    await db.doc('events/ended-event').set({ title: 'Past event', status: 'ended' });
+    await db.doc('events/private-draft/roleDefinitions/editor').set({active:true, permissions:['events.view']});
+    await db.doc('events/private-draft/roles/draft-editor').set({roleDefinitionId:'editor', activatesAt:new Date('2020-01-01'),expiresAt:new Date('2099-01-01')});
     await db.doc('events/event/roleDefinitions/registration-manager').set({
       active: true,
       permissions: ['registrations.view', 'registrations.manage'],
@@ -45,6 +51,21 @@ try {
   });
 
   const member = testEnv.authenticatedContext('member').firestore();
+  const publicDb = testEnv.unauthenticatedContext().firestore();
+  const president = testEnv.authenticatedContext('president', {superAdmin:true}).firestore();
+  const organizer = testEnv.authenticatedContext('org-event-admin').firestore();
+  await assertSucceeds(president.collection('events').get());
+  await assertSucceeds(president.doc('events/private-draft').get());
+  await assertSucceeds(organizer.collection('events').get());
+  await assertSucceeds(organizer.doc('events/private-draft').get());
+  const draftEditor = testEnv.authenticatedContext('draft-editor').firestore();
+  await assertSucceeds(publicDb.collection('events').where('status','in',['published','ended']).get());
+  await assertFails(publicDb.doc('events/private-draft').get());
+  await assertFails(member.collection('events').get());
+  await assertFails(member.doc('events/private-draft').get());
+  await assertSucceeds(draftEditor.doc('events/private-draft').get());
+  await assertSucceeds(draftEditor.collection('events').where('__name__','in',['private-draft']).get());
+  await assertFails(draftEditor.collection('events').get());
   const newMember = testEnv.authenticatedContext('new-member').firestore();
   const legacyAdmin = testEnv.authenticatedContext('legacy-admin', { role: 'admin' }).firestore();
   const legacyContentAdmin = testEnv
